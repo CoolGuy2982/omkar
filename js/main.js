@@ -158,8 +158,9 @@
     st.look[0] = mouse.sx * 0.07 + Math.sin(t * 0.05) * 0.015;
     st.look[1] = cam.pitch + mouse.sy * 0.035;
     st.mouse[0] = mouse.x; st.mouse[1] = mouse.y;
-    ocean.render(t);
-    if (!canvas.classList.contains('on')) requestAnimationFrame(() => canvas.classList.add('on'));
+    const drawn = ocean.render(t);
+    if (ocean.failed) document.body.classList.add('no-webgl');
+    if (drawn && !canvas.classList.contains('on')) requestAnimationFrame(() => canvas.classList.add('on'));
   }
 
   $('#sound').addEventListener('click', e => {

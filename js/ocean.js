@@ -305,7 +305,7 @@
     vec3 base = mix(vec3(0.000, 0.018, 0.030), vec3(0.010, 0.120, 0.150), pow(up, 1.6));
     base += vec3(0.04, 0.20, 0.20) * pow(max(dot(rd, -su), 0.0), 6.0) * 0.6;
     vec3 tint = exp(-ABSORB * d * 0.35);
-    return base * 1.35 * exp(-d * 0.017) * mix(vec3(0.35, 0.8, 1.0), vec3(1.0), tint);
+    return base * 2.6 * exp(-d * 0.017) * mix(vec3(0.35, 0.8, 1.0), vec3(1.0), tint);
   }`;
 
   const BACK = HEAD + VIEW + `
@@ -434,10 +434,29 @@
     o = vec4(finish(col), 1.0);
   }`;
 
+  // light shafts are soft, so a sixteenth of the pixels is plenty
+  const SHAFT = HEAD + VIEW + `
+  out vec4 o;
+  void main(){
+    vec3 rd = normalize(ray()), su = sunUnder();
+    float d0 = max(-uCam.y, 0.0), far = rd.y > 0.0 ? min(d0 / rd.y, 38.0) : 38.0, sh = 0.0;
+    float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    for (int i = 0; i < 18; i++){
+      float tt = (float(i) + j) / 18.0 * far;
+      vec3 p = uCam + rd * tt; float dp = max(-p.y, 0.0);
+      vec2 q = p.xz - su.xz * (p.y / su.y);
+      float k = textureLod(uD, vec3(q * 0.42 / TILE.y, 2), 1.5 + dp * 0.09).a;
+      sh += max(k - 0.95, 0.0) * exp(-dp * 0.06 - tt * 0.05);
+    }
+    o = vec4(sh / 18.0 * (0.35 + 0.65 * pow(max(dot(rd, -su), 0.0), 2.0)));
+  }`;
+
   // light shafts, drifting snow, sparks in the dark and the waterline on the lens
   const HAZE = HEAD + VIEW + `
   out vec4 o;
   uniform vec2 uLook, uMouse;
+  uniform sampler2D uShaft;
+  uniform float uSolid;
   void main(){
     vec3 r = ray(), rd = normalize(r);
     float side = lens(r), dark = 0.0;
@@ -449,20 +468,7 @@
     }
     if (side < 0.0){
       float d0 = max(-uCam.y, 0.0);
-      vec3 su = sunUnder();
-      if (d0 < 70.0){
-        float far = rd.y > 0.0 ? min(d0 / rd.y, 38.0) : 38.0, sh = 0.0;
-        float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.0);
-        for (int i = 0; i < 14; i++){
-          float tt = (float(i) + j) / 14.0 * far;
-          vec3 p = uCam + rd * tt; float dp = max(-p.y, 0.0);
-          vec2 q = p.xz - su.xz * (p.y / su.y);
-          float k = textureLod(uD, vec3(q * 0.32 / TILE.y, 2), 1.0 + dp * 0.09).a;
-          sh += max(k - 0.75, 0.0) * exp(-dp * 0.06 - tt * 0.05);
-        }
-        float facing = 0.35 + 0.65 * pow(max(dot(rd, -su), 0.0), 2.0);
-        add += vec3(0.16, 0.44, 0.44) * sh / 14.0 * facing * 0.62 * smoothstep(70.0, 45.0, d0);
-      }
+      if (d0 < 70.0) add += vec3(0.16, 0.44, 0.44) * texture(uShaft, gl_FragCoord.xy / uRes).r * 1.35 * smoothstep(70.0, 45.0, d0);
       vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
       float snow = 0.0;
       for (int k = 0; k < 3; k++){
@@ -472,7 +478,7 @@
         float rn = hash12(id + fl * 17.0);
         if (rn > 0.72){
           vec2 of = vec2(hash12(id + 3.1), hash12(id + 7.7)) - 0.5;
-          snow += smoothstep((0.025 + 0.03 * rn) * (1.0 - fl * 0.2), 0.0, length(f - of * 0.7)) * (0.55 - fl * 0.12);
+          snow += smoothstep((0.040 + 0.05 * rn) * (1.0 - fl * 0.2), 0.0, length(f - of * 0.7)) * (0.55 - fl * 0.12);
         }
       }
       add += vec3(0.65, 0.8, 0.85) * snow * (0.34 * exp(-d0 * 0.012) + 0.10);
@@ -485,7 +491,7 @@
         add += vec3(0.25, 0.85, 1.0) * sp * smoothstep(120.0, 400.0, d0) * (0.22 + near);
       }
     }
-    o = vec4(add, dark);
+    o = uSolid > 0.5 ? vec4(finish(volumeColor(rd, max(-uCam.y, 0.0))) + add, 1.0) : vec4(add, dark);
   }`;
 
   // ---------------------------------------------------------------- the sea state
@@ -565,11 +571,10 @@
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
     if (!gl) return null;
     const small = opts.small !== undefined ? opts.small : matchMedia('(max-width: 700px)').matches;
-    const NA = small ? 180 : 300, NR = small ? 240 : 380;       // mesh, angle by distance
+    const NA = small ? 160 : 240, NR = small ? 240 : 330;       // mesh, angle by distance
 
     const el = 0.055, az = 0.32;                                // about 4 degrees up, a little right of centre
     const sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], sunCol = sunColor(sun);
-    const sea = seaState({ height: 1.2, wind: 9, fetch: 40e3, heading: 0.55 });
 
     const state = { cam: [0, 1.6, 0], look: [0, -0.06], mouse: [0, 0], exposure: 0.62 };
     // Resolution follows the frame budget. 1 is the full sharpness of the screen.
@@ -577,15 +582,26 @@
     const q = { scale: opts.scale || 1, min: 0.45 };
     let R = null, w = 0, h = 0;
 
-    function build() {
+    let pending = null, sea = null;
+    // Compile without blocking the page. The driver works in the background and
+    // finish() runs on the first frame after it is done.
+    function start() {
       const ok = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
       if (!ok) throw new Error('no float render targets');
       gl.getExtension('EXT_float_blend');
-      const an = gl.getExtension('EXT_texture_filter_anisotropic');
-      const src = { spec: [QUAD, SPECTRUM], fft: [QUAD, FFT], res: [QUAD, RESOLVE], rip: [QUAD, RIPPLE], noise: [QUAD, NOISE], air: [QUAD, AIR], env: [QUAD, ENV], back: [QUAD, BACK], sea: [SEA_V, SEA_F], haze: [QUAD, HAZE] };
+      const src = { spec: [QUAD, SPECTRUM], fft: [QUAD, FFT], res: [QUAD, RESOLVE], rip: [QUAD, RIPPLE], noise: [QUAD, NOISE], air: [QUAD, AIR], env: [QUAD, ENV], back: [QUAD, BACK], sea: [SEA_V, SEA_F], shaft: [QUAD, SHAFT], haze: [QUAD, HAZE] };
       const P = {};
       for (const k in src) P[k] = program(gl, src[k][0], src[k][1]);   // start them all, then wait, so they compile side by side
+      pending = { P, par: gl.getExtension('KHR_parallel_shader_compile') };
+    }
+
+    function finish() {
+      const { P, par } = pending;
+      if (par && !opts.sync) for (const k in P) if (!gl.getProgramParameter(P[k].p, par.COMPLETION_STATUS_KHR)) return false;
+      if (!sea) sea = seaState({ height: 1.2, wind: 9, fetch: 40e3, heading: 0.55 });
+      pending = null;
       for (const k in P) P[k] = ready(gl, P[k]);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic');
 
       const tex = (target, min, mag, wrap) => {
         const t = gl.createTexture(); gl.bindTexture(target, t);
@@ -638,14 +654,15 @@
       const bake = (p, t, W, H, set) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo([t])); gl.viewport(0, 0, W, H); gl.useProgram(p.p); if (set) set(p.u); gl.drawArrays(gl.TRIANGLES, 0, 3); };
       bake(P.noise, noise, 512, 512); gl.bindTexture(T2, noise); gl.generateMipmap(T2);
       bake(P.air, airT, 256, 128, u => gl.uniform3fv(u.uSun, sun));
-      R.envF = fbo([env]);
+      R.envF = fbo([env]); R.fbo = fbo; R.flat = flat;
       w = h = 0;
+      return true;
     }
 
-    try { build(); } catch (e) { console.warn('[ocean]', e); return null; }
+    try { start(); } catch (e) { console.warn('[ocean]', e); return null; }
     if (canvas.addEventListener) {
-      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); R = null; });
-      canvas.addEventListener('webglcontextrestored', () => { try { build(); } catch (e) { console.warn('[ocean]', e); } });
+      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); R = pending = null; });
+      canvas.addEventListener('webglcontextrestored', () => { try { start(); } catch (e) { console.warn('[ocean]', e); } });
     }
 
     const bind = (u, name, unit, t, target) => { if (!u[name]) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target || gl.TEXTURE_2D, t); gl.uniform1i(u[name], unit); };
@@ -696,7 +713,8 @@
         R.ripLife = 7;
       }
       R.hit = hit; R.mouse = [m[0], m[1]];
-      if (state.drop && hit) { const px = [(hit[0] - at[0]) / dx + RIP / 2, (hit[1] - at[1]) / dx + RIP / 2]; from = to = px; force = 0.30; R.ripLife = 9; state.drop = false; }
+      if (state.drop && hit) { const px = [(hit[0] - at[0]) / dx + RIP / 2, (hit[1] - at[1]) / dx + RIP / 2]; from = to = px; force = 0.30; R.ripLife = 9; }
+      state.drop = false;
       R.ripLife -= dt;
       if (R.ripLife <= 0) return;
       const { u, p } = R.P.rip;
@@ -712,9 +730,14 @@
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cw = canvas.clientWidth || window.innerWidth, ch = canvas.clientHeight || window.innerHeight;
-      const s = dpr * Math.min(1, Math.sqrt(cap / (cw * ch * dpr * dpr))) * q.scale;
+      const s = dpr * Math.min(1, Math.sqrt(cap / (cw * ch * dpr * dpr))) * q.scale * (state.cam[1] < -60 ? 0.6 : 1);     // nothing sharp down there
       const nw = Math.max(2, Math.round(cw * s)), nh = Math.max(2, Math.round(ch * s));
-      if (nw !== w || nh !== h) { w = canvas.width = nw; h = canvas.height = nh; }
+      if (nw !== w || nh !== h) {
+        w = canvas.width = nw; h = canvas.height = nh;
+        if (R.shaft) { gl.deleteTexture(R.shaft.t); gl.deleteFramebuffer(R.shaft.f); }
+        const sw = Math.ceil(w / 4), sh = Math.ceil(h / 4), t = R.flat(sw, sh, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
+        R.shaft = { t, f: R.fbo([t]), w: sw, h: sh };
+      }
     }
 
     // Drop resolution when frames run late. Try once to win it back, and stay put if that fails.
@@ -728,7 +751,7 @@
       else if (share < 0.05 && q.scale < 1 && lag.tries < 2 && ++lag.calm > 12) { q.scale = Math.min(1, q.scale / 0.84); lag.calm = 0; lag.tries++; }
     }
 
-    function common(P, cam, b, t) {
+    function common(P, cam, b, t, W = w, H = h) {
       const u = P.u;
       gl.useProgram(P.p);
       bind(u, 'uNoise', 0, R.noise); bind(u, 'uAir', 1, R.airT);
@@ -736,7 +759,7 @@
       bind(u, 'uEnv', 4, R.env); bind(u, 'uRip', 5, R.rip[R.rc].t);
       gl.uniform3fv(u.uSun, sun); if (u.uSunCol) gl.uniform3fv(u.uSunCol, sunCol);
       gl.uniform1f(u.uTime, t);
-      gl.uniform2f(u.uRes, w, h); gl.uniform3fv(u.uCam, cam);
+      gl.uniform2f(u.uRes, W, H); gl.uniform3fv(u.uCam, cam);
       gl.uniform3fv(u.uFwd, b.f); gl.uniform3fv(u.uRight, b.r); gl.uniform3fv(u.uUp, b.u);
       if (u.uExposure) gl.uniform1f(u.uExposure, state.exposure);
       if (u.uCross) gl.uniform1f(u.uCross, Math.abs(cam[1]) < 1.4 ? 1 : 0);
@@ -757,6 +780,7 @@
       if (seen) {
         waves(t, dt); ripples(cam, b, dt);
         if (R.envAge++ > 10) { common(R.P.env, cam, b, t); tri(R.envF, 512, 128); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(R.T2, R.env); gl.generateMipmap(R.T2); R.envAge = 0; }
+        if (cam[1] < 1.4) { const S = R.shaft; common(R.P.shaft, cam, b, t, S.w, S.h); tri(S.f, S.w, S.h); }
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
       gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -777,10 +801,10 @@
         gl.bindVertexArray(R.vm); gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_INT, 0);
         gl.bindVertexArray(R.vq);
       }
-      common(R.P.back, cam, b, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (seen) { common(R.P.back, cam, b, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
       if (cam[1] < 1.4) {
-        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        const u = common(R.P.haze, cam, b, t); gl.uniform2fv(u.uLook, state.look); gl.uniform2fv(u.uMouse, state.mouse);
+        gl.disable(gl.DEPTH_TEST); if (seen) gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        const u = common(R.P.haze, cam, b, t); bind(u, 'uShaft', 6, R.shaft.t); gl.uniform1f(u.uSolid, seen ? 0 : 1); gl.uniform2fv(u.uLook, state.look); gl.uniform2fv(u.uMouse, state.mouse);
         gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
       }
     }
@@ -788,19 +812,20 @@
     // Draws at most about 72 times a second, and 30 when resting in the deep.
     let last = 0, seenY = null, skipped = false;
     function render(t, force) {
-      if (!R) return;
+      if (pending) try { if (!finish()) return false; } catch (e) { console.warn('[ocean]', e); pending = null; api.failed = true; }
+      if (!R) return false;
       const now = performance.now(), gap = now - last;
       const resting = state.cam[1] < -60 && seenY !== null && Math.abs(state.cam[1] - seenY) < 0.02;
-      if (!force && gap < (resting ? 30 : 10.5)) { skipped = true; return; }
+      if (!force && gap < (resting ? 30 : 10.5)) { skipped = true; return true; }
       if (!resting) adapt(skipped ? Math.min(gap, 16) : gap);
       last = now; seenY = state.cam[1]; skipped = false;
       resize();
       draw(t);
+      return true;
     }
 
-    window.addEventListener('resize', resize);
-    resize();
-    return { state, render, quality: q };
+    const api = { state, render, quality: q, failed: false };
+    return api;
   }
 
   window.Ocean = { create };
