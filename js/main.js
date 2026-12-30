@@ -10,19 +10,32 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---- content ----
-  $('#project-list').innerHTML = S.projects
-    .slice().sort((a, b) => b.year.localeCompare(a.year))
-    .map(p => `<li>
+  const link = ([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  const clip = ([src, label]) => `<video src="${esc(src)}.mp4" poster="${esc(src)}.webp" width="960" height="540" muted loop playsinline preload="none" aria-label="${esc(label)}"${reduced ? ' controls' : ''}></video>`;
+  const entry = p => `<li>
       <span class="when">${esc(p.year)}</span>
       <span class="name">${esc(p.name)}</span>
       <span class="text">${esc(p.text)}</span>
-      <span class="links">${p.links.map(([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`).join('')}</span>
-    </li>`).join('');
+      ${p.clips ? `<div class="clips">${p.clips.map(clip).join('')}</div>` : ''}
+      ${p.links && p.links.length ? `<span class="links">${p.links.map(link).join('')}</span>` : ''}
+    </li>`;
+  $('#now-list').innerHTML = S.now.map(entry).join('');
+  $('#experience-list').innerHTML = S.experience.map(entry).join('');
+  $('#project-list').innerHTML = S.projects.map(entry).join('');
   $('#award-list').innerHTML = S.awards.map(([y, t]) => `<li><span class="when">${esc(y)}</span><span>${esc(t)}</span></li>`).join('');
   $('#talk-video').innerHTML = S.talkVideo
-    ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(S.talkVideo)}?rel=0" title="AAPT Summer Meeting 2026 talk" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
-    : `<div class="placeholder"><span>The recording is on <a href="${esc(S.talkFallback)}" target="_blank" rel="noopener">my LinkedIn</a>.</span></div>`;
+    ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(S.talkVideo)}?rel=0" title="AAPT Summer Meeting 2026 talk" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`
+    : `<p>The recording is on <a href="${esc(S.talkFallback)}" target="_blank" rel="noopener">my LinkedIn</a>.</p>`;
   $('#year').textContent = new Date().getFullYear();
+
+  // Clips play only while they are on screen.
+  if (!reduced && window.IntersectionObserver) {
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) e.target.play().catch(() => { e.target.controls = true; });
+      else e.target.pause();
+    }), { threshold: 0.25 });
+    document.querySelectorAll('.clips video').forEach(v => io.observe(v));
+  }
 
   // ---- smooth scroll ----
   gsap.registerPlugin(ScrollTrigger);

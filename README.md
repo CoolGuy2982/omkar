@@ -3,7 +3,8 @@
 My personal site. Plain static files, no build step.
 
 - `index.html`: page structure and most of the text
-- `js/content.js`: projects, awards, and the talk video id
+- `js/content.js`: current work, experience, projects, awards, and the talk video id
+- `assets/prism/`: Prism clips, from meetprism.co
 - `js/ocean.js`: the WebGL ocean (ray-marched water, sky, underwater)
 - `js/main.js`: renders the content and moves the camera with the scroll
 - `js/sound.js`: optional generated ocean sound
