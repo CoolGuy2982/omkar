@@ -568,7 +568,7 @@
   }
 
   function create(canvas, opts = {}) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
     if (!gl) return null;
     const small = opts.small !== undefined ? opts.small : matchMedia('(max-width: 700px)').matches;
     const NA = small ? 160 : 240, NR = small ? 240 : 330;       // mesh, angle by distance
@@ -744,11 +744,11 @@
     const lag = { n: 0, late: 0, calm: 0, tries: 0 };
     function adapt(dt) {
       if (opts.fixedQuality || dt > 120) return;
-      lag.n++; if (dt > 21) lag.late++;
+      lag.n++; if (dt > 20) lag.late++;
       if (lag.n < 40) return;
       const share = lag.late / lag.n; lag.n = lag.late = 0;
-      if (share > 0.35 && q.scale > q.min) { q.scale = Math.max(q.min, q.scale * 0.84); lag.calm = 0; }
-      else if (share < 0.05 && q.scale < 1 && lag.tries < 2 && ++lag.calm > 12) { q.scale = Math.min(1, q.scale / 0.84); lag.calm = 0; lag.tries++; }
+      if (share > 0.2 && q.scale > q.min) { q.scale = Math.max(q.min, q.scale * 0.87); lag.calm = 0; }
+      else if (share < 0.05 && q.scale < 1 && lag.tries < 2 && ++lag.calm > 12) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; }
     }
 
     function common(P, cam, b, t, W = w, H = h) {
