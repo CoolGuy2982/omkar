@@ -374,11 +374,11 @@
     // light that went in, scattered and came back out
     vec3 sky = textureLod(uEnv, vec2(0.0, 0.8), 6.0).rgb;
     float back = pow(max(dot(-V, normalize(vec3(uSun.x, 0.12, uSun.z))), 0.0), 3.0);
-    float lift = clamp(vW.y * 1.3 + 0.55, 0.0, 1.5);
+    float lift = clamp(vW.y * 1.1 + 0.50, 0.0, 1.15);
     float face = pow(clamp(0.5 - 0.5 * dot(uSun, n) + 0.12, 0.0, 1.0), 1.5);
     float sl = dot(uSunCol, vec3(0.30, 0.55, 0.15));
     vec3 body = vec3(0.010, 0.056, 0.066) * dot(sky, vec3(0.4)) * 3.0;
-    body += vec3(0.016, 0.125, 0.112) * sl * lift * lift * (0.014 + 1.6 * back * face) * exp(-t * 0.014);
+    body += vec3(0.016, 0.125, 0.112) * sl * lift * lift * (0.014 + 1.35 * back * face) * exp(-t * 0.014);
     vec3 c = mix(body, refl, F);
     // sun glitter: the share of tiny facets that point the sun at the eye
     vec3 h = normalize(uSun + V);
