@@ -120,6 +120,13 @@
     mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
     mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
   }, { passive: true });
+  // a press on the open water drops a ring into it
+  window.addEventListener('pointerdown', e => {
+    if (!ocean || e.target.closest('a, button, video')) return;
+    ocean.state.mouse[0] = mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    ocean.state.mouse[1] = mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    ocean.state.drop = true;
+  }, { passive: true });
 
   const nav = $('#nav'), gauge = $('#gauge'), gDepth = $('#gauge-depth'), gFill = $('#gauge-fill'), scrim = $('.hero-scrim');
   const cam = { y: 1.6, pitch: -0.025, init: false };
@@ -150,7 +157,7 @@
     st.cam[2] = t * 0.9;
     st.look[0] = mouse.sx * 0.07 + Math.sin(t * 0.05) * 0.015;
     st.look[1] = cam.pitch + mouse.sy * 0.035;
-    st.mouse[0] = mouse.sx; st.mouse[1] = mouse.sy;
+    st.mouse[0] = mouse.x; st.mouse[1] = mouse.y;
     ocean.render(t);
     if (!canvas.classList.contains('on')) requestAnimationFrame(() => canvas.classList.add('on'));
   }

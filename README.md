@@ -6,7 +6,7 @@ My personal site. Plain static files, no build step.
 - `js/content.js`: the videos, photos, captions and links
 - `assets/prism/`: Prism films and clips, from meetprism.co
 - `assets/media/`: photos and YouTube posters
-- `js/ocean.js`: the WebGL ocean (ray-marched water, sky, underwater)
+- `js/ocean.js`: the WebGL2 ocean (FFT waves on a mesh, sky, underwater, ripples from the pointer)
 - `js/main.js`: renders the content and moves the camera with the scroll
 - `js/sound.js`: optional generated ocean sound
 
