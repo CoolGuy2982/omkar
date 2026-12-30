@@ -402,15 +402,13 @@
     float d0 = max(-uCam.y, 0.0);
     vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
     float ci = max(dot(rd, n), 0.0), s2 = 1.777 * (1.0 - ci * ci);
-    vec3 m = reflect(rd, n);
-    vec3 mirror = volumeColor(m, 0.0) * 0.85, c = mirror;
-    if (s2 < 1.0){
-      float ct = sqrt(1.0 - s2);
-      vec3 tr = refract(rd, -n, 1.333);
-      float mu = max(dot(tr, uSun), 0.0);
-      vec3 th = textureLod(uEnv, dirUV(vec3(tr.x, abs(tr.y), tr.z)), 2.0).rgb * 1.7 + uSunCol * (pow(mu, 30.0) * 0.10 + pow(mu, 400.0) * 1.2);
-      c = mix(th, mirror, 0.02 + 0.98 * pow(1.0 - ct, 5.0));
-    }
+    vec3 mirror = volumeColor(reflect(rd, n), 0.0) * 0.85;
+    // Snell's window. Ripples too small to see soften its edge.
+    float ct = sqrt(max(1.0 - s2, 0.0)), win = 1.0 - smoothstep(0.72, 1.16, s2);
+    vec3 tr = s2 < 1.0 ? refract(rd, -n, 1.333) : normalize(vec3(rd.x, 0.02, rd.z));
+    float mu = max(dot(tr, uSun), 0.0);
+    vec3 th = textureLod(uEnv, dirUV(vec3(tr.x, abs(tr.y), tr.z)), 2.0).rgb * 1.7 + uSunCol * (pow(mu, 30.0) * 0.10 + pow(mu, 400.0) * 1.2);
+    vec3 c = mix(mirror, th, win * (0.98 - 0.45 * pow(1.0 - ct, 5.0)));
     return c * exp(-ABSORB * t) + volumeColor(rd, d0) * (1.0 - exp(-t * 0.06));
   }
 
@@ -426,7 +424,7 @@
     vec2 var = max(a.zw - a.xy * a.xy, 0.0) + max(b.zw - b.xy * b.xy, 0.0) + max(c.zw - c.xy * c.xy, 0.0) * gust * gust + 0.0011 * gust;
     bool under = uCam.y < -1.4 ? true : uCam.y > 1.4 ? false : gl_FrontFacing;
     vec3 col;
-    if (under) col = below(rd, t, s);
+    if (under) col = below(rd, t, a.xy + b.xy * 0.8 + c.xy * 0.3 + rp.zw);
     else {
       float foam = texture(uD, vec3(vP / TILE.x, 0)).a + texture(uD, vec3(vP / TILE.y, 1)).a * 0.5;
       col = above(-rd, t, s, var, clamp(foam, 0.0, 1.0));
@@ -468,7 +466,11 @@
     }
     if (side < 0.0){
       float d0 = max(-uCam.y, 0.0);
-      if (d0 < 70.0) add += vec3(0.16, 0.44, 0.44) * texture(uShaft, gl_FragCoord.xy / uRes).r * 1.35 * smoothstep(70.0, 45.0, d0);
+      if (d0 < 70.0){
+        vec2 q = gl_FragCoord.xy / uRes, e = 3.0 / uRes;
+        float k = texture(uShaft, q + e).r + texture(uShaft, q - e).r + texture(uShaft, q + vec2(e.x, -e.y)).r + texture(uShaft, q + vec2(-e.x, e.y)).r;
+        add += vec3(0.16, 0.44, 0.44) * k * 0.36 * smoothstep(70.0, 45.0, d0) * (0.35 + 0.65 * smoothstep(1.0, 9.0, d0));
+      }
       vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
       float snow = 0.0;
       for (int k = 0; k < 3; k++){
