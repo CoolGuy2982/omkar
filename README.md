@@ -2,14 +2,15 @@
 
 My personal site. Plain static files, no build step.
 
-- `index.html`: page structure and most of the text
-- `js/content.js`: current work, experience, projects, awards, and the talk video id
-- `assets/prism/`: Prism clips, from meetprism.co
+- `index.html`: page structure
+- `js/content.js`: the videos, photos, captions and links
+- `assets/prism/`: Prism films and clips, from meetprism.co
+- `assets/media/`: photos and YouTube posters
 - `js/ocean.js`: the WebGL ocean (ray-marched water, sky, underwater)
 - `js/main.js`: renders the content and moves the camera with the scroll
 - `js/sound.js`: optional generated ocean sound
 
-To add the AAPT talk video, put the YouTube id in `talkVideo` in `js/content.js`.
+To add a video or a photo, add a line to a block in `js/content.js`. The kinds are listed at the top of that file.
 
 ## Running locally
 

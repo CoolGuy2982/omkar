@@ -11,21 +11,26 @@
 
   // ---- content ----
   const link = ([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`;
-  const clip = ([src, label]) => `<video src="${esc(src)}.mp4" poster="${esc(src)}.webp" width="960" height="540" muted loop playsinline preload="none" aria-label="${esc(label)}"${reduced ? ' controls' : ''}></video>`;
-  const entry = p => `<li>
-      <span class="when">${esc(p.year)}</span>
-      <span class="name">${esc(p.name)}</span>
-      <span class="text">${esc(p.text)}</span>
-      ${p.clips ? `<div class="clips">${p.clips.map(clip).join('')}</div>` : ''}
-      ${p.links && p.links.length ? `<span class="links">${p.links.map(link).join('')}</span>` : ''}
-    </li>`;
-  $('#now-list').innerHTML = S.now.map(entry).join('');
-  $('#experience-list').innerHTML = S.experience.map(entry).join('');
-  $('#project-list').innerHTML = S.projects.map(entry).join('');
-  $('#award-list').innerHTML = S.awards.map(([y, t]) => `<li><span class="when">${esc(y)}</span><span>${esc(t)}</span></li>`).join('');
-  $('#talk-video').innerHTML = S.talkVideo
-    ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(S.talkVideo)}?rel=0" title="AAPT Summer Meeting 2026 talk" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`
-    : `<p>The recording is on <a href="${esc(S.talkFallback)}" target="_blank" rel="noopener">my LinkedIn</a>.</p>`;
+  const media = m => {
+    const alt = esc(m.label);
+    let el;
+    if (m.video) el = `<video class="film" src="${esc(m.video)}.mp4" poster="${esc(m.video)}.webp" width="1280" height="720" controls playsinline preload="${m.preload || 'none'}" aria-label="${alt}"></video>`;
+    else if (m.clip) el = `<video class="clip" src="${esc(m.clip)}.mp4" poster="${esc(m.clip)}.webp" width="720" height="540" muted loop playsinline preload="none" aria-label="${alt}"${reduced ? ' controls' : ''}></video>`;
+    else if (m.yt) el = `<a class="yt" data-yt="${esc(m.yt)}" href="https://www.youtube.com/watch?v=${esc(m.yt)}" target="_blank" rel="noopener" aria-label="Play ${alt}"><img src="${esc(m.poster)}" width="1280" height="720" loading="lazy" alt=""><span class="play" aria-hidden="true"></span></a>`;
+    else {
+      el = `<img src="${esc(m.img)}" width="${m.w}" height="${m.h}" loading="lazy" alt="${alt}">`;
+      if (m.href) el = `<a href="${esc(m.href)}" target="_blank" rel="noopener">${el}</a>`;
+    }
+    return `<figure>${el}${m.caption ? `<figcaption>${esc(m.caption)}</figcaption>` : ''}</figure>`;
+  };
+  const block = b => `<section id="${esc(b.id)}">
+      <h2>${esc(b.name)}</h2>
+      ${b.text ? `<p class="line">${esc(b.text)}${b.links ? ` <span class="links">${b.links.map(link).join('')}</span>` : ''}</p>` : ''}
+      ${b.rows.map(([kind, ...items]) => `<div class="media ${kind}">${items.map(media).join('')}</div>`).join('')}
+    </section>`;
+  $('#blocks').innerHTML = S.blocks.map(block).join('');
+  $('#also-list').innerHTML = S.also.map(([n, h, t]) => `<li>${link([n, h])}<span>${esc(t)}</span></li>`).join('');
+  $('#background-list').innerHTML = S.background.map(([y, t]) => `<li><span class="when">${esc(y)}</span><span>${esc(t)}</span></li>`).join('');
   $('#year').textContent = new Date().getFullYear();
 
   // Clips play only while they are on screen.
@@ -34,8 +39,29 @@
       if (e.isIntersecting) e.target.play().catch(() => { e.target.controls = true; });
       else e.target.pause();
     }), { threshold: 0.25 });
-    document.querySelectorAll('.clips video').forEach(v => io.observe(v));
+    document.querySelectorAll('video.clip').forEach(v => io.observe(v));
   }
+
+  // One film with sound at a time.
+  const films = [...document.querySelectorAll('video.film')];
+  films.forEach(v => v.addEventListener('play', () => films.forEach(o => { if (o !== v) o.pause(); })));
+
+  // YouTube videos load when pressed. Where embeds are blocked the link opens YouTube.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.yt');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || document.documentElement.hasAttribute('data-no-embed')) return;
+    e.preventDefault();
+    films.forEach(v => v.pause());
+    const f = document.createElement('iframe');
+    f.className = 'yt';
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.dataset.yt)}?autoplay=1&rel=0`;
+    f.title = a.getAttribute('aria-label').replace(/^Play /, '');
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    a.replaceWith(f);
+    f.focus();
+  });
 
   // ---- smooth scroll ----
   gsap.registerPlugin(ScrollTrigger);
