@@ -741,9 +741,9 @@
     }
 
     // Drop resolution when frames run late. Try once to win it back, and stay put if that fails.
-    const lag = { n: 0, late: 0, calm: 0, tries: 0 };
+    const lag = { n: 0, late: 0, calm: 0, tries: 0, skip: 90 };     // the first frames compete with the page loading
     function adapt(dt) {
-      if (opts.fixedQuality || dt > 120) return;
+      if (opts.fixedQuality || dt > 120 || lag.skip-- > 0) return;
       lag.n++; if (dt > 20) lag.late++;
       if (lag.n < 40) return;
       const share = lag.late / lag.n; lag.n = lag.late = 0;
