@@ -54,8 +54,8 @@
 
   // Where each thing's name sits, and how far around it you can press. In metres: middle, half width, half height.
   const THINGS = {
-    lamp: [[-1.52, 1.22, -0.06], 0.33, 0.46], scorpion: [[-0.86, 1.02, -0.30], 0.32, 0.32], slate: [[-0.20, 1.06, -0.26], 0.33, 0.38],
-    cradle: [[0.43, 1.04, -0.30], 0.29, 0.34], cactus: [[1.40, 1.36, -0.12], 0.32, 0.42], bell: [[0.80, 1.45, -0.16], 0.13, 0.17],
+    lamp: [[-1.52, 1.17, -0.10], 0.34, 0.50], scorpion: [[-0.86, 0.96, -0.30], 0.31, 0.35], slate: [[-0.20, 1.01, -0.28], 0.34, 0.41],
+    cradle: [[0.43, 0.98, -0.30], 0.29, 0.37], cactus: [[1.40, 1.36, -0.12], 0.32, 0.42], bell: [[0.80, 1.45, -0.16], 0.13, 0.17],
   };
 
   // Everything that moves: how the boat sits on the water, and what each part does.
