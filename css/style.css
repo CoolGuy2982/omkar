@@ -49,12 +49,12 @@ h1, h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
 .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 header nav { position: absolute; z-index: 2; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(var(--side), env(safe-area-inset-right, 0px)) - 12px); gap: 0; }
-header nav a, #sound { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+header nav a { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 header nav svg { width: clamp(25px, 1.5vw, 36px); height: clamp(25px, 1.5vw, 36px); fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 4px rgba(3, 22, 32, 0.8)); }
 header nav span { position: absolute; top: calc(100% - 1px); left: 50%; transform: translateX(-50%); padding: 0.3em 0.6em 0.38em; background: rgba(9, 45, 56, 0.86); color: #fff; font-weight: 550; line-height: 1.2; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 header nav > :last-child span { left: auto; right: 0; transform: none; }
-header nav a:focus-visible span, #sound:focus-visible span { opacity: 1; }
-@media (hover: hover) { header nav a:hover, #sound:hover { color: var(--light); } header nav a:hover span, #sound:hover span { opacity: 1; } }
+header nav a:focus-visible span { opacity: 1; }
+@media (hover: hover) { header nav a:hover { color: var(--light); } header nav a:hover span { opacity: 1; } }
 #sound .wave, #sound[aria-pressed='true'] .cut { display: none; }
 #sound[aria-pressed='true'] .wave { display: inline; }
 #orb { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
@@ -66,17 +66,17 @@ header nav a:focus-visible span, #sound:focus-visible span { opacity: 1; }
 .thing:focus-visible span { outline: 2px solid var(--ink); outline-offset: 2px; }
 #controls { position: absolute; z-index: 2; left: calc(var(--side) - 12px); top: 50%; display: grid; gap: 6px; transform: translateY(-50%); }
 .dial, .more { display: flex; align-items: center; gap: 4px; }
-.dial .more { margin-left: 2px; }
-.dial .more[hidden], .dial button[hidden] { display: none; }
-.dial button { position: relative; display: flex; align-items: center; gap: 0.5em; height: 48px; padding: 0 0.8em 1px 0.6em; border: 0; background: none; color: #fff; font: 550 17px/1 'Schibsted Grotesk', system-ui, sans-serif; white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.dial .now { width: 48px; padding: 0; justify-content: center; }
-.dial .now svg { width: clamp(30px, 1.8vw, 42px); height: clamp(30px, 1.8vw, 42px); filter: drop-shadow(0 1px 5px rgba(3, 22, 32, 0.75)); }
-.dial .now span { position: absolute; left: calc(100% + 2px); padding: 0.36em 0.6em 0.44em; background: rgba(9, 45, 56, 0.86); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
-.dial .more button { background: rgba(9, 45, 56, 0.86); }
-.dial .now:focus-visible span { opacity: 1; }
-.dial .now[aria-expanded='true'] { color: var(--light); }
-.dial .now[aria-expanded='true'] span { opacity: 0; }
-@media (hover: hover) { .dial .now:hover { color: var(--light); } .dial .now:hover span { color: #fff; } .dial .more button:hover { background: var(--light); color: var(--on-light); } .dial .now[aria-expanded='false']:hover span { opacity: 1; } }
+#controls .more { margin-left: 2px; }
+#controls .more[hidden], #controls button[hidden] { display: none; }
+#controls button { position: relative; display: flex; align-items: center; gap: 0.5em; height: 48px; padding: 0 0.8em 1px 0.6em; border: 0; background: none; color: #fff; font: 550 17px/1 'Schibsted Grotesk', system-ui, sans-serif; white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#controls .now { width: 48px; padding: 0; justify-content: center; }
+#controls .now svg { width: clamp(30px, 1.8vw, 42px); height: clamp(30px, 1.8vw, 42px); filter: drop-shadow(0 1px 5px rgba(3, 22, 32, 0.75)); }
+#controls .now span { position: absolute; left: calc(100% + 2px); padding: 0.36em 0.6em 0.44em; background: rgba(9, 45, 56, 0.86); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+#controls .more button { background: rgba(9, 45, 56, 0.86); }
+#controls .now:focus-visible span { opacity: 1; }
+#controls .now[aria-expanded='true'] { color: var(--light); }
+#controls .now[aria-expanded='true'] span { opacity: 0; }
+@media (hover: hover) { #controls .now:hover { color: var(--light); } #controls .now:hover span { color: #fff; } #controls .more button:hover { background: var(--light); color: var(--on-light); } #controls .now:not([aria-expanded='true']):hover span { opacity: 1; } }
 .no-boat #controls { display: none; }
 html.plain { background: linear-gradient(#0a3543, #062430 35%, var(--page)); }
 .no-boat header { cursor: auto; }
