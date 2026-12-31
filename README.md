@@ -2,11 +2,13 @@
 
 My personal site. Plain HTML, CSS and JavaScript with no build step and no libraries.
 
-The sentences run the page. Marked words play their moment on the stage beside them, and the colour behind a word shows how far along it is.
+It opens on a boat at sea. Press things on it, change the weather, then scroll to dive. Below the surface the sentences run the page. Marked words play their moment on the stage beside them, and the colour behind a word shows how far along it is.
 
 - `index.html`: every sentence, link and table row
 - `js/site.js`: what each marked word plays, and how the stages work
-- `js/sea.js`: the sea at the end, drawn with WebGL2 (FFT waves, scattering sky, ripples from the pointer)
+- `js/deck.js`: the surface and the dive, meaning the camera, the weather words and what each thing on the boat does
+- `js/boat.js`: the boat, modelled in code, and how it moves
+- `js/sea.js`: the sea it floats on, drawn with WebGL2 (FFT waves, scattering sky, storm, night, reflections)
 - `js/sound.js`: its sound, made on the fly
 - `m/`: short clips and their first frames
 - `assets/`: whole films, photos and video covers
