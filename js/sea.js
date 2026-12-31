@@ -46,14 +46,14 @@
   const SPECTRUM = HEAD + `
   out vec4 o;
   uniform sampler2D uH0;
-  uniform float uT, uChop;
+  uniform float uT, uChop, uAmp;
   void main(){
     ivec2 px = ivec2(gl_FragCoord.xy);
     int c = px.x / N;
     ivec2 n = ivec2(px.x - c * N, px.y);
     vec2 k = vec2(n - N * ivec2(greaterThanEqual(n, ivec2(N / 2)))) * 2.0 * PI / TILE[c];
     float kl = length(k);
-    vec4 h0 = texelFetch(uH0, px, 0);
+    vec4 h0 = texelFetch(uH0, px, 0) * uAmp;
     if (kl < 1e-5) { o = vec4(0.0); return; }
     float w0 = 2.0 * PI / ${LOOP.toFixed(1)};
     float w = floor(sqrt(${G} * kl * (1.0 + kl * kl * 7.5e-6)) / w0 + 0.5) * w0;
@@ -575,10 +575,13 @@
     const small = opts.small !== undefined ? opts.small : matchMedia('(max-width: 700px)').matches;
     const NA = small ? 160 : 240, NR = small ? 240 : 330;       // mesh, angle by distance
 
-    const el = 0.055, az = 0.32;                                // about 4 degrees up, a little right of centre
-    const sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], sunCol = sunColor(sun);
+    // state.sun is the height of the sun in radians. 0.055 is about 4 degrees, a little right of centre.
+    const az = 0.32;
+    let sun, sunCol, sunAt = null;
+    function placeSun(el) { sunAt = el; sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]; sunCol = sunColor(sun); }
+    placeSun(0.055);
 
-    const state = { cam: [0, 1.6, 0], look: [0, -0.06], mouse: [0, 0], exposure: 0.62 };
+    const state = { cam: [0, 1.6, 0], look: [0, -0.06], mouse: [0, 0], exposure: 0.62, sun: 0.055, amp: 1 };
     // Resolution follows the frame budget. 1 is the full sharpness of the screen.
     const cap = small ? 1.6e6 : 4.2e6;
     const q = { scale: opts.scale || 1, min: 0.45 };
@@ -656,7 +659,7 @@
       const bake = (p, t, W, H, set) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo([t])); gl.viewport(0, 0, W, H); gl.useProgram(p.p); if (set) set(p.u); gl.drawArrays(gl.TRIANGLES, 0, 3); };
       bake(P.noise, noise, 512, 512); gl.bindTexture(T2, noise); gl.generateMipmap(T2);
       bake(P.air, airT, 256, 128, u => gl.uniform3fv(u.uSun, sun));
-      R.envF = fbo([env]); R.fbo = fbo; R.flat = flat;
+      R.envF = fbo([env]); R.airF = fbo([airT]); R.fbo = fbo; R.flat = flat;
       w = h = 0;
       return true;
     }
@@ -674,7 +677,7 @@
     function waves(t, dt) {
       const { P, work, disp, TA } = R;
       gl.useProgram(P.spec.p); bind(P.spec.u, 'uH0', 0, R.h0);
-      gl.uniform1f(P.spec.u.uT, ((t % LOOP) + LOOP) % LOOP); gl.uniform1f(P.spec.u.uChop, 1.05);
+      gl.uniform1f(P.spec.u.uT, ((t % LOOP) + LOOP) % LOOP); gl.uniform1f(P.spec.u.uChop, 1.05); gl.uniform1f(P.spec.u.uAmp, state.amp);
       tri(work[0].f, N * 3, N);
       let s = 0;
       gl.useProgram(P.fft.p);
@@ -775,10 +778,11 @@
       const b = basis(), cam = state.cam.slice();
       // float on the swell while above it
       const ride = Math.min(1, Math.max(0, (cam[1] - 0.1) / 0.9));
-      cam[1] += sea.swellAt(cam[0], cam[2], t % LOOP) * 0.55 * ride;
+      cam[1] += sea.swellAt(cam[0], cam[2], t % LOOP) * 0.55 * ride * state.amp;
       const seen = cam[1] > -45;            // can the surface be seen at all?
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
       gl.bindVertexArray(R.vq);
+      if (state.sun !== sunAt) { placeSun(state.sun); gl.useProgram(R.P.air.p); gl.uniform3fv(R.P.air.u.uSun, sun); tri(R.airF, 256, 128); R.envAge = 1e9; }
       if (seen) {
         waves(t, dt); ripples(cam, b, dt);
         if (R.envAge++ > 10) { common(R.P.env, cam, b, t); tri(R.envF, 512, 128); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(R.T2, R.env); gl.generateMipmap(R.T2); R.envAge = 0; }
@@ -832,3 +836,46 @@
 
   window.Ocean = { create };
 })();
+
+// The last section: a sentence that sets the sea, and the sea itself.
+window.startSea = (section, wordButton, still) => {
+  'use strict';
+  const canvas = section.querySelector('canvas');
+  const sea = window.Ocean && Ocean.create(canvas);
+  const words = kind => [...section.querySelectorAll(`[data-${kind}]`)];
+  const WAVES = { calm: { amp: 0.34, high: 1.5 }, rough: { amp: 1.85, high: 2.5 } };
+  const SUN = { low: { sun: 0.055, exposure: 0.62 }, high: { sun: 0.42, exposure: 0.36 } };
+  const now = { ...WAVES.calm, ...SUN.low }, goal = { ...now };
+  const light = (kind, pick) => words(kind).forEach(n => { const on = n === pick; n.classList.toggle('on', on); n.classList.toggle('full', on); n.setAttribute('aria-pressed', on); });
+
+  if (sea) {
+    for (const [kind, table] of [['sea', WAVES], ['sun', SUN]]) {
+      words(kind).forEach(n => wordButton(n, () => { Object.assign(goal, table[n.dataset[kind]]); light(kind, n); wake(); }));
+      light(kind, words(kind)[0]);
+    }
+  }
+  words('sound').forEach(n => wordButton(n, () => light('sound', window.OceanSound && OceanSound.toggle(0) ? n : null)));
+
+  if (!sea) return;
+  const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
+  const point = e => { const b = canvas.getBoundingClientRect(); mouse.x = (e.clientX - b.left) / b.width * 2 - 1; mouse.y = 1 - (e.clientY - b.top) / b.height * 2; sea.state.mouse = [mouse.x, mouse.y]; };
+  canvas.addEventListener('pointermove', point, { passive: true });
+  canvas.addEventListener('pointerdown', e => { point(e); sea.state.drop = true; wake(); }, { passive: true });
+
+  let seen = false, id = 0, last = 0, clock = 18;
+  function frame(ms) {
+    id = seen && !document.hidden ? requestAnimationFrame(frame) : 0;
+    const dt = Math.min(0.05, (ms - last) / 1000 || 0); last = ms; clock += dt * (still ? 0.25 : 1);
+    const ease = 1 - Math.exp(-dt * 1.5);
+    for (const k in goal) now[k] = Math.abs(goal[k] - now[k]) < 1e-4 ? goal[k] : now[k] + (goal[k] - now[k]) * ease;
+    mouse.sx += (mouse.x - mouse.sx) * 0.04; mouse.sy += (mouse.y - mouse.sy) * 0.04;
+    const s = sea.state;
+    s.amp = now.amp; s.sun = now.sun; s.exposure = now.exposure;
+    s.cam = [Math.sin(clock * 0.021) * 3, now.high, clock * 0.9];
+    s.look = [mouse.sx * 0.07, -0.05 + mouse.sy * 0.03];
+    sea.render(clock);
+  }
+  function wake() { if (!id && seen && !document.hidden) { last = performance.now(); id = requestAnimationFrame(frame); } }
+  new IntersectionObserver(es => { seen = es[es.length - 1].isIntersecting; wake(); }).observe(canvas);
+  document.addEventListener('visibilitychange', wake);
+};

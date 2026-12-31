@@ -4,87 +4,111 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Omkar Mamidpalliwar</title>
-  <meta name="description" content="CS and AI student at Purdue. I’m building Prism, a lamp that turns your desk into a computer, and researching how people learn physics with AI.">
-  <meta name="theme-color" content="#04090d">
+  <meta name="description" content="Computer science and AI student at Purdue. I’m building Prism, a lamp that turns your desk into a computer.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f1f1f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f100f" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://omkar.firley.net/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://omkar.firley.net/">
   <meta property="og:title" content="Omkar Mamidpalliwar">
-  <meta property="og:description" content="CS and AI student at Purdue. I’m building Prism, a lamp that turns your desk into a computer, and researching how people learn physics with AI.">
+  <meta property="og:description" content="I’m building Prism, a lamp that turns your desk into a computer.">
   <meta property="og:image" content="https://omkar.firley.net/assets/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="m/lamp.webp" as="image">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <canvas id="ocean" aria-hidden="true"></canvas>
-  <div class="hero-scrim" aria-hidden="true"></div>
-
-  <header class="nav" id="nav">
-    <a class="wordmark" href="#top">Omkar Mamidpalliwar</a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="#prism">Prism</a>
-      <a href="#ecolens">EcoLens</a>
-      <a href="#calcgpt">CalcGPT</a>
-      <a href="#research">Research</a>
-      <a href="#more">More</a>
-      <a href="#contact">Contact</a>
+  <header>
+    <h1>Omkar Mamidpalliwar</h1>
+    <nav aria-label="Find me">
+      <a href="mailto:omkarmamid3145@gmail.com">Email</a>
+      <a href="https://github.com/CoolGuy2982">GitHub</a>
+      <a href="https://www.linkedin.com/in/omkarmamid">LinkedIn</a>
+      <a href="https://www.youtube.com/@omkarmamid">YouTube</a>
     </nav>
-    <button class="sound" id="sound" type="button" aria-pressed="false">Sound off</button>
   </header>
 
-  <aside class="gauge" id="gauge" aria-hidden="true">
-    <div class="gauge-track"><div class="gauge-fill" id="gauge-fill"></div></div>
-    <span class="gauge-depth" id="gauge-depth">0 m</span>
-  </aside>
-
-  <main id="top">
-    <section class="hero">
-      <h1>Omkar Mamidpalliwar</h1>
-      <p>CS &amp; AI at Purdue. I&rsquo;m building Prism, a lamp that turns your desk into a computer.</p>
+  <main>
+    <!-- Each marked word plays its moment on the stage beside it. The list of moments is in js/site.js. -->
+    <section id="prism">
+      <div class="say">
+        <p>I study computer science and AI at Purdue, and I’m building <b>Prism</b>, <span data-k="lamp">a lamp</span> that turns your desk into a computer. It <span data-k="piano">teaches piano</span>, <span data-k="math">checks your math</span>, <span data-k="cook">cooks with you</span>, <span data-k="record">plays records</span>, <span data-k="read">opens books</span> and <span data-k="hockey">keeps score</span>.</p>
+        <p>In May 2026 it was <span data-k="box">a projector taped to a storage box</span>. Then it was <span data-k="shade">a lampshade over a table</span>. I cofounded it with Jonathan Solomon and built the hardware and software.</p>
+        <p class="do"><button type="button" data-film="assets/prism/launch">Play the launch film</button> <button type="button" data-film="assets/prism/first-film">Play the first one</button> <a href="https://meetprism.co">meetprism.co</a></p>
+      </div>
+      <figure class="stage"></figure>
     </section>
 
-    <div class="dive" aria-hidden="true"></div>
+    <section id="saguaro">
+      <div class="say">
+        <p><b>Saguaro</b> is a Python library for AI that helps before you ask. It <span data-k="watch">watches</span> what’s happening, <span data-k="small">a small model</span> decides whether anything matters, <span data-k="large">a large one</span> takes the hard parts, and it <span data-k="notes">keeps notes</span> as it <span data-k="loop">goes</span>.</p>
+        <p>I also fine-tuned Gemma 3n on sensor data, so the small model can run on the device itself.</p>
+        <p class="do"><a href="https://github.com/CoolGuy2982/saguaro">Code</a> <a href="https://huggingface.co/Firley/Saguaro-1.0-2b">Model</a> <a href="https://pypi.org/project/saguaro/">PyPI</a></p>
+      </div>
+      <figure class="stage"></figure>
+    </section>
 
-    <div class="content">
-      <section id="about" class="about">
-        <img src="assets/media/omkar.webp" width="480" height="480" alt="Omkar Mamidpalliwar">
-        <p>Hi, I&rsquo;m Omkar. I&rsquo;m from Mechanicsburg, Pennsylvania, and I study computer science and AI at Purdue in Indianapolis.</p>
-      </section>
+    <section id="calcgpt">
+      <div class="say">
+        <p><b>CalcGPT</b> is a math tutor that over 2,000 people have used. It works through problems on <span data-k="board">a whiteboard</span>, turns an idea into <span data-k="game">a game</span>, writes you <span data-k="quiz">a quiz</span>, <span data-k="graph">graphs in 3D</span> and reads <span data-k="paper">your notes</span> off paper.</p>
+        <p>I started it in high school and run it with Nihar Bagkar. <span data-k="dlp">This video</span> got it into Dream Learn Pitch, where it took 2nd. In 2026 it won <span data-k="check">$10,000</span> at Purdue, and I made <span data-k="crane">a new video</span>.</p>
+        <p class="do"><button type="button" data-film="assets/media/calcgpt-demo">Play the full demo</button> <a href="https://calcgpt.ai">calcgpt.ai</a></p>
+      </div>
+      <figure class="stage"></figure>
+    </section>
 
-      <div id="blocks"></div>
+    <section id="research">
+      <div class="say">
+        <p>In Purdue’s CATALYST lab I study <b>how people learn physics with AI</b>. In 2026 I gave <span data-k="talk">a talk</span> at the AAPT Summer Meeting and brought <span data-k="poster">a poster</span>.</p>
+        <p>We also built a practice exam site where you solve on a whiteboard and an AI grades your work. Hundreds of students have used it.</p>
+        <p class="do"><a href="https://arxiv.org/abs/2607.29385">Paper</a> <a href="https://www.per-central.org/perc/2026/Detail.cfm?id=21430">Poster</a></p>
+      </div>
+      <figure class="stage"></figure>
+    </section>
 
-      <section id="also">
-        <h2>Also</h2>
-        <ul class="also" id="also-list"></ul>
-      </section>
+    <section id="before">
+      <div class="say">
+        <p>In high school I cofounded <b>Firley</b> and led a team of 8. <span data-k="ecolens">EcoLens</span> tells you how to recycle whatever you take a picture of. MicroLens names the <span data-k="blood">cells</span> and <span data-k="tissue">tissue</span> under a microscope. We made that one with a pathology lab.</p>
+        <p>I’ve also put an AI inside <span data-k="scorpion">a robot scorpion</span>, taken 3rd at a Purdue hackathon with <span data-k="proto">Proto</span>, and made <span data-k="saasy">SaaSy</span>, which tries to run a software business by itself.</p>
+      </div>
+      <figure class="stage"></figure>
+    </section>
 
-      <section id="awards">
-        <h2>Awards</h2>
-        <ul class="rows" id="awards-list"></ul>
-      </section>
+    <section id="all">
+      <h2>Everything</h2>
+      <table>
+        <tbody>
+          <tr><td>2026</td><th><a href="https://meetprism.co">Prism</a></th><td>A lamp that turns your desk into a computer</td><td>Cofounder</td></tr>
+          <tr><td>2026</td><th><a href="https://github.com/CoolGuy2982/VIP-Vertical-Farm">Vertical farm</a></th><td>An AI that looks after plants and runs their water and light</td><td>Hardware and AI lead</td></tr>
+          <tr><td>2026</td><th><a href="https://github.com/CoolGuy2982/saguaro">Saguaro</a></th><td>A library and a small model for AI that helps before you ask</td><td></td></tr>
+          <tr><td>2026</td><th><a href="https://github.com/CoolGuy2982/WikiWorld">WikiWorld</a></th><td>Wikipedia as a 3D map you can fly through</td><td></td></tr>
+          <tr><td>2026</td><th><a href="https://github.com/CoolGuy2982/saasy-ai">SaaSy</a></th><td>Builds, launches and runs a software business</td><td></td></tr>
+          <tr><td>2026</td><th><a href="https://github.com/CoolGuy2982/fieldassist-ai">Relay</a></th><td>Repair help for Cummins field technicians</td><td></td></tr>
+          <tr><td>2026</td><th><a href="https://github.com/CoolGuy2982/AI-Researcher">Frontier</a></th><td>Helps you find a hypothesis, test it and write it up</td><td></td></tr>
+          <tr><td>2026</td><th><a href="https://github.com/CoolGuy2982/cf_ai_autobiography_omkar">Autobiography AI</a></th><td>Interviews you and drafts a book about your life</td><td></td></tr>
+          <tr><td>2025</td><th><a href="https://arxiv.org/abs/2607.29385">CATALYST Lab</a></th><td>How AI can help people learn physics</td><td>Research co-lead, now</td></tr>
+          <tr><td>2025</td><th><a href="https://calcgpt.ai">CalcGPT</a></th><td>A math tutor</td><td>3rd, New Venture Challenge<br>2nd, Dream Learn Pitch</td></tr>
+          <tr><td>2025</td><th><a href="https://github.com/CoolGuy2982/Proto">Proto</a></th><td>Watches your screen and helps without being asked</td><td>3rd, Hello World Hackathon</td></tr>
+          <tr><td>2025</td><th><a href="https://github.com/CoolGuy2982/ClosetHaus">ClosetHaus</a></th><td>Try on outfits with AI</td><td></td></tr>
+          <tr><td>2024</td><th><a href="https://github.com/CoolGuy2982/Eco">EcoLens</a></th><td>Recycling advice from a photo</td><td>3rd of over 420, CS Base Climate Hackathon</td></tr>
+          <tr><td>2024</td><th>MicroLens</th><td>Reads microscope slides</td><td></td></tr>
+          <tr><td>2023</td><th>Firley</th><td>AI for environmental problems</td><td>Cofounder, to 2025</td></tr>
+          <tr><td>2023</td><th>DeAP Learning</th><td>Study tools with over 6,500 monthly users</td><td>AI engineering intern, to 2024</td></tr>
+        </tbody>
+      </table>
+    </section>
 
-      <section id="background">
-        <h2>Background</h2>
-        <ul class="rows" id="background-list"></ul>
-      </section>
-
-      <section id="contact">
-        <h2>Contact</h2>
-        <p class="contact"><a href="mailto:omkarmamid3145@gmail.com">omkarmamid3145@gmail.com</a><a href="https://www.linkedin.com/in/omkarmamid" target="_blank" rel="noopener">LinkedIn</a><a href="https://github.com/CoolGuy2982" target="_blank" rel="noopener">GitHub</a><a href="https://www.youtube.com/@omkarmamid" target="_blank" rel="noopener">YouTube</a></p>
-      </section>
-
-      <footer class="foot">&copy; <span id="year">2026</span> Omkar Mamidpalliwar</footer>
-    </div>
+    <section id="sea">
+      <div class="say">
+        <p>This is a sea made of math, worked out wave by wave as you watch. Make it <span data-sea="calm">calm</span> or <span data-sea="rough">rough</span>. Give it <span data-sun="low">a sunset</span> or <span data-sun="high">an afternoon</span>. You can touch the water, and there’s <span data-sound>sound</span>.</p>
+      </div>
+      <canvas aria-label="A sea drawn live. Moving over it leaves ripples."></canvas>
+    </section>
   </main>
 
-  <script src="vendor/gsap.min.js"></script>
-  <script src="vendor/ScrollTrigger.min.js"></script>
-  <script src="vendor/lenis.min.js"></script>
-  <script src="js/content.js"></script>
-  <script src="js/ocean.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/site.js"></script>
 </body>
 </html>

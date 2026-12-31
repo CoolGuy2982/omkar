@@ -1,16 +1,17 @@
 # omkar.firley.net
 
-My personal site. Plain static files, no build step.
+My personal site. Plain HTML, CSS and JavaScript with no build step and no libraries.
 
-- `index.html`: page structure
-- `js/content.js`: the videos, photos, captions and links
-- `assets/prism/`: Prism films and clips, from meetprism.co
-- `assets/media/`: photos and YouTube posters
-- `js/ocean.js`: the WebGL2 ocean (FFT waves on a mesh, sky, underwater, ripples from the pointer)
-- `js/main.js`: renders the content and moves the camera with the scroll
-- `js/sound.js`: optional generated ocean sound
+The sentences run the page. Marked words play their moment on the stage beside them, and the colour behind a word shows how far along it is.
 
-To add a video or a photo, add a line to a block in `js/content.js`. The kinds are listed at the top of that file.
+- `index.html`: every sentence, link and table row
+- `js/site.js`: what each marked word plays, and how the stages work
+- `js/sea.js`: the sea at the end, drawn with WebGL2 (FFT waves, scattering sky, ripples from the pointer)
+- `js/sound.js`: its sound, made on the fly
+- `m/`: short clips and their first frames
+- `assets/`: whole films, photos and video covers
+
+To add a moment, mark a word in `index.html` with `data-k="name"` and give `name` a clip, photo or video in the list at the top of `js/site.js`.
 
 ## Running locally
 
@@ -18,11 +19,6 @@ To add a video or a photo, add a line to a block in `js/content.js`. The kinds a
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000.
+## Deploying
 
-## Deploying to omkar.firley.net (GitHub Pages)
-
-1. Merge into `main`.
-2. In the repo on GitHub: Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)`.
-3. At the DNS provider for firley.net, add a `CNAME` record: `omkar` → `coolguy2982.github.io`.
-4. Back in Settings → Pages, confirm the custom domain shows `omkar.firley.net` (the `CNAME` file sets it) and turn on "Enforce HTTPS" once the certificate is issued.
+GitHub Pages serves `main` at omkar.firley.net. The `CNAME` file sets the domain.

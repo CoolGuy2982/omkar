@@ -1,0 +1,243 @@
+/*
+ * The sentences run the page. Every marked word is tied to a moment, and the
+ * stage beside the sentence plays it. Left alone, a sentence plays itself from
+ * the first word to the last. The fill behind a word is that moment's playhead.
+ */
+(() => {
+  'use strict';
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+  const clip = (name, label) => ({ clip: `m/${name}`, label });
+  const photo = (src, label) => ({ photo: `assets/${src}.webp`, label });
+  const youtube = (id, poster, label, time) => ({ youtube: id, photo: `assets/media/${poster}.webp`, label, time });
+  const code = (...lines) => ({ code: lines });
+
+  const MOMENTS = {
+    lamp: clip('lamp', 'The Prism lamp'),
+    piano: clip('piano', 'Prism lighting the next key on a piano'),
+    math: clip('math', 'Prism marking up long division in a paper notebook'),
+    cook: clip('cook', 'Prism reading a pasta box and running a timer on a kitchen counter'),
+    record: clip('record', 'A hand on a record player projected on a desk'),
+    read: clip('read', 'Turning the page of a projected book'),
+    hockey: clip('hockey', 'Two people playing projected air hockey'),
+    box: clip('box', 'A projector held to a storage box with blue tape, above a notebook'),
+    shade: photo('prism/prototype', 'A lampshade projecting a record player onto a round wooden table'),
+
+    watch: code(0),
+    small: code(3),
+    large: code(4),
+    notes: code(5),
+    loop: code(8, 9, 10),
+
+    board: clip('board', 'Writing an integral on the CalcGPT whiteboard'),
+    game: clip('game', 'A hot air balloon game CalcGPT made to teach related rates'),
+    quiz: clip('quiz', 'Answering a CalcGPT quiz on integration by parts'),
+    graph: clip('graph', 'A 3D surface turning in CalcGPT'),
+    paper: clip('notes', 'Sending a page of handwritten notes to CalcGPT with a phone'),
+    dlp: youtube('2QcAVUF1WH4', 'dlp', 'my Dream Learn Pitch video', '5:00'),
+    check: photo('media/check', 'Omkar holding a $10,000 check made out to CalcGPT'),
+    crane: youtube('tNDb8FVOHe8', 'crane', 'the newer CalcGPT video', '2:48'),
+
+    talk: photo('media/talk', 'Omkar at a podium beside a slide about AI preferences and beliefs in physics learning'),
+    poster: photo('media/poster', 'Omkar beside a poster titled Students’ AI Literacy and Chatbot Preferences'),
+
+    ecolens: youtube('tBsuwcZe7NM', 'ecolens', 'the EcoLens video', ''),
+    blood: photo('media/microlens-blood', 'MicroLens marking and explaining red cells, white cells and platelets'),
+    tissue: photo('media/microlens-tissue', 'Stained tissue with regions marked in red, blue and green'),
+    scorpion: youtube('sKg3Hx33xwo', 'scorpion', 'the robot scorpion video', ''),
+    proto: photo('media/hackathon', 'Omkar and two teammates with their hackathon prizes'),
+    saasy: photo('media/saasy', 'A chat with SaaSy about a new app idea'),
+  };
+
+  // How Saguaro is set up, from demo.py in its repository.
+  const SAGUARO = [
+    'eyes = ScreenStreamer(interval=5.0)',
+    '',
+    'kernel = SaguaroKernel(',
+    '    slm_model_name="gemini-2.5-flash-lite",',
+    '    llm_model_name="gemini-2.5-pro",',
+    '    memory_path="my_brain.md"',
+    ')',
+    '',
+    'await kernel.run_proactive_loop(',
+    '    context_stream=eyes.stream()',
+    ')',
+  ];
+
+  const HOLD = 3400;                     // how long a photo stays, in ms
+
+  // Marked words behave like buttons but wrap like text.
+  function wordButton(node, press) {
+    node.classList.add('w');
+    node.setAttribute('role', 'button');
+    node.tabIndex = 0;
+    node.addEventListener('click', press);
+    node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(e); } });
+  }
+
+  class Stage {
+    constructor(section) {
+      this.root = section.querySelector('.stage');
+      this.words = [...section.querySelectorAll('[data-k]')].map((node, i) => ({ node, i, ...MOMENTS[node.dataset.k] }));
+      this.at = -1; this.seen = false; this.held = false; this.paused = still.matches; this.film = null; this.clock = 0; this.last = 0;
+
+      this.words.forEach(w => {
+        wordButton(w.node, () => this.press(w));
+        w.node.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !this.film) { this.held = true; if (this.at !== w.i) this.show(w.i); } });
+        w.node.addEventListener('pointerleave', () => { this.held = false; });
+        w.node.addEventListener('keydown', e => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (!step) return;
+          e.preventDefault();
+          const next = this.words[(w.i + step + this.words.length) % this.words.length];
+          next.node.focus(); this.show(next.i);
+        });
+      });
+      section.querySelectorAll('[data-film]').forEach(b => b.addEventListener('click', () => this.play(b.dataset.film)));
+      this.scrubbing();
+      this.show(0);
+    }
+
+    // Build a moment the first time it is needed.
+    build(w) {
+      if (w.view) return w.view;
+      if (w.clip) {
+        w.view = el('video', { muted: true, playsInline: true, preload: 'none', poster: `${w.clip}.webp`, src: `${w.clip}.mp4`, ariaLabel: w.label });
+        w.view.disableRemotePlayback = true;
+        w.view.addEventListener('ended', () => { if (this.words[this.at] === w) this.done(); });
+      } else if (w.youtube) {
+        w.view = el('button', { type: 'button', className: 'yt', ariaLabel: `Play ${w.label}` }, el('img', { src: w.photo, alt: '', draggable: false }), el('span', { textContent: w.time ? `Play, ${w.time}` : 'Play' }));
+        w.view.addEventListener('click', () => this.watch(w));
+      } else if (w.photo) {
+        w.view = el('img', { src: w.photo, alt: w.label, draggable: false });
+      } else {
+        w.view = this.listing || (this.listing = el('pre', {}, ...SAGUARO.map(t => el('span', { textContent: t || ' ' }))));
+      }
+      if (!w.view.isConnected) this.root.append(w.view);
+      return w.view;
+    }
+
+    show(i) {
+      this.close();
+      const old = this.words[this.at], w = this.words[i], view = this.build(w);
+      if (old && old !== w) {
+        if (old.clip) old.view.pause();
+        old.view.classList.remove('now');
+        old.node.classList.remove('on', 'full'); old.node.style.removeProperty('--p'); old.node.removeAttribute('aria-pressed');
+      }
+      this.at = i; this.clock = 0;
+      view.classList.add('now');
+      w.node.classList.add('on'); w.node.setAttribute('aria-pressed', 'true');
+      if (w.code) [...view.children].forEach((line, n) => line.classList.toggle('lit', w.code.includes(n)));
+      if (w.clip) { view.currentTime = 0; view.preload = 'auto'; }
+      this.root.classList.toggle('scrubs', !!w.clip);
+      this.run();
+      if (this.seen) { const n = this.words[(i + 1) % this.words.length], v = this.build(n); if (n.clip) v.preload = 'auto'; }
+    }
+
+    // A press plays the moment even when motion is reduced. Pressing a video word opens the video.
+    press(w) {
+      if (w.youtube && this.at === w.i && !this.film) return this.watch(w);
+      this.paused = false; this.show(w.i);
+      if (still.matches) this.once = true;
+    }
+
+    run() {
+      const w = this.words[this.at];
+      if (!w || !w.clip) return;
+      if (this.seen && !this.paused && !this.film && !this.drag) w.view.play().catch(() => {}); else w.view.pause();
+    }
+
+    done() {
+      if (this.once) { this.once = false; this.paused = true; return; }
+      if (this.held || this.drag) { const w = this.words[this.at]; this.clock = 0; if (w.clip && !this.drag) { w.view.currentTime = 0; this.run(); } return; }
+      this.show((this.at + 1) % this.words.length);
+    }
+
+    // Called every frame while the stage is on screen.
+    tick(now) {
+      const dt = Math.min(100, now - this.last); this.last = now;
+      if (this.film) return;
+      const w = this.words[this.at];
+      let p;
+      if (w.clip) p = w.view.duration ? w.view.currentTime / w.view.duration : 0;
+      else { if (!this.paused && !this.held) this.clock += dt; p = this.held || this.paused ? 1 : this.clock / HOLD; if (this.clock >= HOLD) return this.done(); }
+      w.node.style.setProperty('--p', Math.min(1, p).toFixed(4));
+      w.node.classList.toggle('full', p > 0.995);
+    }
+
+    // Press the picture to pause. Drag across it to move through the clip.
+    scrubbing() {
+      let x0 = 0, t0 = 0, moved = false;
+      this.root.addEventListener('pointerdown', e => {
+        const w = this.words[this.at];
+        if (this.film || w.youtube || e.button) return;
+        x0 = e.clientX; t0 = w.clip ? w.view.currentTime : 0; moved = false; this.drag = true;
+        this.root.setPointerCapture(e.pointerId);
+      });
+      this.root.addEventListener('pointermove', e => {
+        const w = this.words[this.at];
+        if (!this.drag || !w.clip || !w.view.duration) return;
+        const dx = e.clientX - x0;
+        if (!moved && Math.abs(dx) < 4) return;
+        if (!moved) { moved = true; w.view.pause(); }
+        const d = w.view.duration;
+        w.view.currentTime = Math.min(d - 0.05, Math.max(0, t0 + dx / this.root.clientWidth * d * 1.25));
+      });
+      const up = e => { if (!this.drag) return; this.drag = false; if (!moved && e.type === 'pointerup') this.paused = !this.paused; this.run(); };
+      this.root.addEventListener('pointerup', up);
+      this.root.addEventListener('pointercancel', up);
+    }
+
+    // Whole films, with sound.
+    open(node) {
+      stages.forEach(s => s.close());
+      const w = this.words[this.at];
+      if (w.clip) w.view.pause();
+      w.view.classList.remove('now'); w.node.classList.remove('on', 'full'); w.node.style.removeProperty('--p');
+      this.film = node; node.classList.add('now'); this.root.classList.remove('scrubs'); this.root.append(node);
+      if (this.root.getBoundingClientRect().top < 0) this.root.scrollIntoView({ block: 'start' });
+    }
+    close() { if (this.film) { this.film.remove(); this.film = null; } }
+    play(src) {
+      const v = el('video', { src: `${src}.mp4`, poster: `${src}.webp`, controls: true, playsInline: true });
+      v.addEventListener('ended', () => { if (this.film === v) this.show(this.at); });
+      this.open(v); v.play().catch(() => {});
+    }
+    watch(w) {
+      const page = `https://www.youtube.com/watch?v=${w.youtube}`;
+      if (document.documentElement.hasAttribute('data-no-embed')) { window.open(page, '_blank', 'noopener'); return; }
+      this.at = w.i;
+      this.open(el('iframe', { src: `https://www.youtube-nocookie.com/embed/${w.youtube}?autoplay=1&rel=0`, title: w.label, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin' }));
+    }
+  }
+
+  const stages = [...document.querySelectorAll('section')].filter(s => s.querySelector('.stage')).map(s => new Stage(s));
+
+  // Only stages that are mostly on screen run.
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const s = stages.find(s => s.root === e.target), seen = e.intersectionRatio >= 0.55;
+    if (s.seen === seen) return;
+    s.seen = seen; s.run();
+    if (seen) s.show(s.at === -1 ? 0 : s.at);
+  }), { threshold: [0, 0.55] });
+  stages.forEach(s => io.observe(s.root));
+
+  let looping = 0;
+  function loop(now) { looping = requestAnimationFrame(loop); for (const s of stages) if (s.seen) s.tick(now); }
+  const wake = () => { cancelAnimationFrame(looping); if (!document.hidden) loop(performance.now()); };
+  document.addEventListener('visibilitychange', () => { wake(); stages.forEach(s => s.run()); });
+  wake();
+
+  // The sea is only fetched and started when it is about to be seen.
+  const sea = document.querySelector('#sea');
+  const near = new IntersectionObserver(es => {
+    if (!es[0].isIntersecting) return;
+    near.disconnect();
+    const add = src => new Promise((ok, no) => document.body.append(el('script', { src, onload: ok, onerror: no })));
+    Promise.all([add('js/sea.js'), add('js/sound.js')]).then(() => startSea(sea, wordButton, still.matches));
+  }, { rootMargin: '120%' });
+  near.observe(sea);
+})();
