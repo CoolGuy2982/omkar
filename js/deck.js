@@ -31,6 +31,7 @@
   const goal = { ...SEA.calm, ...SKY[picked.sky] }, now = { ...goal };
 
   let sea = null, rig = null, id = 0, last = 0, clock = 18, W = 1, H = 1, bottom = 1, touring = 0;
+  let drag = null, path = [], going = 0;
   const cam = { y: null, pitch: 0, dist: 9 }, orbit = { a: 0, v: 0 }, mouse = { x: 0, y: 0, sx: 0, sy: 0 }, ride = { y: 0 };
 
   // ---- the words that set the weather
@@ -47,7 +48,6 @@
   words('sound').forEach(n => { wordButton(n, () => mark(n, !!(window.OceanSound && OceanSound.toggle(Math.max(0, -cam.y))))); mark(n, false); });
 
   // ---- moving down the page
-  let going = 0;
   function dive(to, word) {
     const el = document.querySelector(to), y0 = scrollY, room = Math.max(0, (H - (el.querySelector('.stage') || el).offsetHeight) / 2);
     const y1 = to === '#top' ? 0 : Math.max(0, el.getBoundingClientRect().top + y0 - (innerWidth > 820 && to !== '#all' ? Math.min(room, H * 0.2) : 24));
@@ -92,7 +92,6 @@
   function stopTour() { if (touring) { clearTimeout(touring); touring = 0; show(null); } }
 
   // ---- turn the boat by dragging, touch the water by moving
-  let drag = null;
   const point = e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2; };
   top.addEventListener('pointerdown', e => { if (e.button || e.target.closest('a, #weather')) return; point(e); drag = { x: e.clientX, a: orbit.a, moved: false, id: e.pointerId, water: !e.target.closest('.thing') }; });
   addEventListener('pointermove', e => {
@@ -117,7 +116,6 @@
       [first - H * 0.35, 4.6, -13, 0.12], [mix(first, bottom, 0.3), 5, -60, 0], [bottom, 5, -620, -0.03],
     ];
   }
-  let path = [];
   function place(y) {
     for (let i = 1; i < path.length; i++) if (y <= path[i][0] || i === path.length - 1) {
       const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + 1.25 - cam.y, cam.dist) - 0.012 : p[3];
@@ -159,7 +157,7 @@
     if (window.OceanSound) OceanSound.setDepth(-cy);
     if (scrollY < H) follow(s);
   }
-  const wake = () => { if (!id && sea && !document.hidden) { last = performance.now(); id = requestAnimationFrame(frame); } };
+  function wake() { if (!id && sea && !document.hidden) { last = performance.now(); id = requestAnimationFrame(frame); } }
 
   // Lay each button over its thing.
   function follow(s) {
