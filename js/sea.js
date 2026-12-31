@@ -399,6 +399,7 @@
     float sl = dot(uSunCol, vec3(0.30, 0.55, 0.15));
     vec3 body = vec3(0.010, 0.056, 0.066) * dot(sky, vec3(0.4)) * 3.0;
     body += vec3(0.016, 0.125, 0.112) * sl * lift * lift * (0.014 + 1.35 * back * face) * exp(-t * 0.014);
+    foam *= mix(1.0, 0.4, smoothstep(12.0, 50.0, t));     // far off it blurs into pale smears
     if (uHull.w > 0.5){
       vec2 q = (vW.xz - uHull.xy) / vec2(2.75, 1.12);
       float e = length(q);
@@ -1011,14 +1012,14 @@
     }
 
     // Drop resolution when frames run late. Try once to win it back, and stay put if that fails.
-    const lag = { n: 0, late: 0, calm: 0, tries: 0, skip: 90 };     // the first frames compete with the page loading
+    const lag = { n: 0, late: 0, calm: 0, tries: 0, skip: 150 };     // the first frames compete with the page loading
     function adapt(dt) {
       if (opts.fixedQuality || dt > 120 || lag.skip-- > 0) return;
       lag.n++; if (dt > 20) lag.late++;
       if (lag.n < 40) return;
       const share = lag.late / lag.n; lag.n = lag.late = 0;
       if (share > 0.2 && q.scale > q.min) { q.scale = Math.max(q.min, q.scale * 0.87); lag.calm = 0; }
-      else if (share < 0.05 && q.scale < 1 && lag.tries < 2 && ++lag.calm > 12) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; }
+      else if (share < 0.05 && q.scale < 1 && lag.tries < 4 && ++lag.calm > 12) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; }
     }
 
     function common(P, cam, b, t, W = w, H = h) {
@@ -1082,7 +1083,7 @@
         }
         half = half > 1.35 ? Math.PI : half + 0.12;
         const r0 = 0.35, ln = Math.log(8500 / r0), back = 2.2;
-        fan = P => {
+        fan = (P, reach) => {
           const u = common(P, cam, b, t);
           gl.uniform2f(u.uApex, cam[0] - Math.sin(state.look[0]) * back, cam[2] - Math.cos(state.look[0]) * back);
           gl.uniform4f(u.uFan, state.look[0], half, r0, ln);
@@ -1092,7 +1093,7 @@
             gl.uniform4f(u.uHull, boat ? boat.at[0] : 0, boat ? boat.at[2] : 0, 0, boat ? 1 : 0);
             gl.uniform3fv(u.uLamp, boat ? boat.lampAt : [0, 0, 0]); gl.uniform3fv(u.uLampCol, boat ? boat.lampCol : [0, 0, 0]);
           }
-          gl.bindVertexArray(R.vm); gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_INT, 0);
+          gl.bindVertexArray(R.vm); gl.drawElements(gl.TRIANGLES, reach ? Math.min(NR, Math.ceil(NR * Math.log((reach + back) / r0) / ln)) * NA * 6 : R.count, gl.UNSIGNED_INT, 0);
           gl.bindVertexArray(R.vq);
         };
         fan(R.P.sea);
@@ -1100,17 +1101,26 @@
       if (seen) { common(R.P.back, cam, b, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
       if (boat) {
         // the water once more, only as something that can hide the boat
-        const B = R.boat;
+        const B = R.boat, box = [w, h, 0, 0];
+        for (const x of [-3.9, 3.6]) for (const y of [-0.9, 4.6]) for (const z of [-1.4, 1.4]) {
+          const v = [boat.at[0] + x - cam[0], boat.at[1] + y - cam[1], z - cam[2]], on = a => v[0] * a[0] + v[1] * a[1] + v[2] * a[2], d = on(b.f);
+          if (d < 0.4) { box[0] = box[1] = 0; box[2] = w; box[3] = h; break; }
+          const sx = w / 2 + on(b.r) / d * FOCAL * h, sy = h / 2 + on(b.u) / d * FOCAL * h;
+          box[0] = Math.min(box[0], sx); box[1] = Math.min(box[1], sy); box[2] = Math.max(box[2], sx); box[3] = Math.max(box[3], sy);
+        }
+        const x0 = Math.max(0, Math.floor(box[0])), y0 = Math.max(0, Math.floor(box[1])), x1 = Math.min(w, Math.ceil(box[2])), y1 = Math.min(h, Math.ceil(box[3]));
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.msF); gl.viewport(0, 0, w, h);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        gl.colorMask(false, false, false, false); fan(R.P.cover); gl.colorMask(true, true, true, true);
+        gl.colorMask(false, false, false, false); fan(R.P.cover, Math.hypot(boat.at[0] - cam[0], cam[2]) + 5); gl.colorMask(true, true, true, true);
         boatPass('boat', cam, b, t, w, h);
         gl.bindVertexArray(R.vq);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, B.msF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, B.flatF);
-        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        if (x1 > x0 && y1 > y0) gl.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(R.P.layer.p); bind(R.P.layer.u, 'uSrc', 0, B.flatT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.disable(gl.SCISSOR_TEST);
         const dim = Math.max(state.night, state.gloom * 0.6);
         if (dim > 0.02) {
           const u = common(R.P.glow, cam, b, t);
