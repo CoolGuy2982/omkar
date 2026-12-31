@@ -657,6 +657,32 @@
   uniform sampler2D uSrc;
   void main(){ o = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0); }`;
 
+  // Which things can be pressed. The things are drawn flat, each in its own number, and then a thick line
+  // follows the edge of each one: as wide as uWide pixels, white, or the page's green when it is pointed at.
+  const PICK = `#version 300 es
+  precision mediump float;
+  uniform float uHot, uPick;
+  out vec4 o;
+  void main(){ o = vec4(uPick, uHot, 0.0, 1.0); }`;
+  const LINE = HEAD + `
+  out vec4 o;
+  uniform sampler2D uSrc;
+  uniform float uWide, uShow;
+  uniform vec2 uRes;
+  void main(){
+    vec2 q = gl_FragCoord.xy / uRes; vec4 c = texture(uSrc, q);
+    float near = 0.0, far = 0.0, hot = 0.0;
+    for (int i = 0; i < 28; i++){
+      float k = i < 8 ? 0.5 : 1.0, a = i < 8 ? float(i) * 0.7854 : float(i - 8) * 0.31416;
+      vec4 s = texture(uSrc, q + vec2(cos(a), sin(a)) * uWide * k / uRes);
+      near = max(near, s.a); if (s.a > 0.01) hot = max(hot, s.g / s.a);
+      vec4 t = texture(uSrc, q + vec2(cos(a), sin(a)) * uWide * 1.5 * k / uRes); far = max(far, t.a);
+    }
+    float line = near * (1.0 - c.a), edge = far * (1.0 - near) * 0.42 * (1.0 - c.a);
+    vec3 col = mix(vec3(1.0), vec3(0.424, 0.941, 0.769), clamp(hot * 1.4, 0.0, 1.0));
+    o = vec4(col * line + vec3(0.02, 0.10, 0.14) * edge, line + edge) * uShow;
+  }`;
+
   // a shoal keeping company with the boat. Each fish is one bent quad, drawn from its number alone.
   const FISH = 90;
   const FISH_V = `#version 300 es
@@ -899,7 +925,7 @@
     placeSun();
     // Resolution follows the frame budget. 1 is the full sharpness of the screen.
     const cap = small ? 1.6e6 : 4.2e6;
-    const q = { scale: opts.scale || 1, min: 0.58 };
+    const q = { scale: opts.scale || 1, min: 0.58, lean: false };      // lean: fewer samples and a slower reflection, before giving up much sharpness
     let R = null, w = 0, h = 0;
 
     let pending = null, sea = null;
@@ -910,7 +936,7 @@
       if (!ok) throw new Error('no float render targets');
       gl.getExtension('EXT_float_blend');
       const src = { spec: [QUAD, SPECTRUM], fft: [QUAD, FFT], res: [QUAD, RESOLVE], rip: [QUAD, RIPPLE], noise: [QUAD, NOISE], air: [QUAD, AIR], env: [QUAD, ENV], back: [QUAD, BACK], sea: [SEA_V, SEA_F], shaft: [QUAD, SHAFT], haze: [QUAD, HAZE] };
-      if (opts.boat) Object.assign(src, { boat: [BOAT_V, BOAT_F], cast: [BOAT_V, EMPTY], cover: [SEA_V, COVER], layer: [QUAD, LAYER], glow: [GLOW_V, GLOW_F], rain: [QUAD, RAIN], fish: [FISH_V, FISH_F] });
+      if (opts.boat) Object.assign(src, { boat: [BOAT_V, BOAT_F], cast: [BOAT_V, EMPTY], cover: [SEA_V, COVER], layer: [QUAD, LAYER], glow: [GLOW_V, GLOW_F], pick: [BOAT_V, PICK], line: [QUAD, LINE], rain: [QUAD, RAIN], fish: [FISH_V, FISH_F] });
       const P = {};
       for (const k in src) P[k] = program(gl, src[k][0], src[k][1]);   // start them all, then wait, so they compile side by side
       pending = { P, par: gl.getExtension('KHR_parallel_shader_compile') };
@@ -1008,19 +1034,20 @@
 
     // Layers the size of the screen: one with four samples per pixel for clean edges, one for the reflection.
     function boatLayers() {
-      const B = R.boat, key = w + 'x' + h;
+      const B = R.boat, key = w + 'x' + h + q.lean;
       if (B.sized === key) return;
       B.sized = key;
       (B.old || []).forEach(f => f());
-      const T = gl.TEXTURE_2D, FB = gl.FRAMEBUFFER, RB = gl.RENDERBUFFER, n = Math.min(w * h > 1.9e6 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
+      const T = gl.TEXTURE_2D, FB = gl.FRAMEBUFFER, RB = gl.RENDERBUFFER, n = Math.min(q.lean || w * h > 1.9e6 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
       const rb = (fmt, W, H, s) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(RB, r); if (s) gl.renderbufferStorageMultisample(RB, s, fmt, W, H); else gl.renderbufferStorage(RB, fmt, W, H); return r; };
       const col = rb(gl.RGBA8, w, h, n), dep = rb(gl.DEPTH_COMPONENT24, w, h, n), msF = gl.createFramebuffer();
       gl.bindFramebuffer(FB, msF); gl.framebufferRenderbuffer(FB, gl.COLOR_ATTACHMENT0, RB, col); gl.framebufferRenderbuffer(FB, gl.DEPTH_ATTACHMENT, RB, dep);
       const flatT = R.flat(w, h, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE, false, gl.RGBA8), flatF = R.fbo([flatT]);
       const mw = Math.ceil(w / 2), mh = Math.ceil(h / 2), mir = R.flat(mw, mh, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), mirF = R.fbo([mir]), md = rb(gl.DEPTH_COMPONENT16, mw, mh);
       gl.bindFramebuffer(FB, mirF); gl.framebufferRenderbuffer(FB, gl.DEPTH_ATTACHMENT, RB, md);
-      Object.assign(B, { msF, flatT, flatF, mir, mirF, mw, mh });
-      B.old = [() => [col, dep, md].forEach(r => gl.deleteRenderbuffer(r)), () => [msF, flatF, mirF].forEach(f => gl.deleteFramebuffer(f)), () => [flatT, mir].forEach(t => gl.deleteTexture(t))];
+      const pickT = R.flat(w, h, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE, false, gl.RGBA8), pickF = R.fbo([pickT]);
+      Object.assign(B, { pickT, pickF, msF, flatT, flatF, mir, mirF, mw, mh });
+      B.old = [() => [col, dep, md].forEach(r => gl.deleteRenderbuffer(r)), () => [msF, flatF, mirF, pickF].forEach(f => gl.deleteFramebuffer(f)), () => [flatT, mir, pickT].forEach(t => gl.deleteTexture(t))];
     }
 
     // One pass over the boat. kind is 'cast' for the shadow, or 'boat'.
@@ -1032,6 +1059,7 @@
         bind(u, 'uPaint', 8, B.paint); bind(u, 'uShade', 9, B.shade);
         gl.uniform3fv(u.uLamp, S.lampAt); gl.uniform3fv(u.uLampCol, S.lampCol); gl.uniform1f(u.uLit, S.lit); gl.uniform3fv(u.uWarm, S.warmAt); gl.uniform3fv(u.uWarmCol, S.warmCol);
       } else gl.useProgram(P.p);
+      if (kind === 'pick') { gl.uniform3fv(u.uFwd, b.f); gl.uniform3fv(u.uRight, b.r); gl.uniform3fv(u.uUp, b.u); gl.uniform2f(u.uRes, W, H); }
       const eye = cam.slice();
       if (u.uEye) gl.uniform3fv(u.uEye, eye);
       if (u.uFlip) gl.uniform1f(u.uFlip, flip === undefined ? -99 : flip);
@@ -1042,6 +1070,8 @@
       gl.bindVertexArray(B.vb);
       for (const d of S.draws) {
         if (d.fine && (flip !== undefined)) continue;                 // too small to tell in the water
+        if (d.unseen && kind !== 'pick') continue;
+        if (kind === 'pick') { if (!d.pick) continue; gl.uniform1f(u.uPick, d.pick / 8); }
         const p = B.parts[d.part];
         gl.uniformMatrix4fv(u.uPart, false, d.m); if (u.uHot) gl.uniform1f(u.uHot, d.hot || 0); if (u.uTint) gl.uniform3fv(u.uTint, d.tint);
         gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, p.start * 4);
@@ -1143,7 +1173,8 @@
       lag.n++; if (dt > 20) lag.late++;
       if (lag.n < 40) return;
       const share = lag.late / lag.n; lag.n = lag.late = 0;
-      if (share > 0.2 && q.scale > q.min) { q.scale = Math.max(q.min, q.scale * 0.87); lag.calm = 0; }
+      if (share > 0.2 && q.scale < 1 && !q.lean) { q.lean = true; lag.calm = 0; }
+      else if (share > 0.2 && q.scale > q.min) { q.scale = Math.max(q.min, q.scale * 0.87); lag.calm = 0; }
       else if (share < 0.05 && q.scale < 1 && lag.tries < 6 && ++lag.calm > 7) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; }
     }
 
@@ -1186,13 +1217,14 @@
         boatLayers();
         boat.shadeM = shadeMatrix(boat.at);
         // the boat hardly moves against its own shadow, so every third frame is enough
-        if ((R.boat.tick = (R.boat.tick || 0) + 1) % 3 === 1) {
+        if ((R.boat.tick = (R.boat.tick || 0) + 1) % (q.lean ? 6 : 3) === 1) {
           gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, null);
           gl.bindFramebuffer(gl.FRAMEBUFFER, R.boat.shadeF); gl.viewport(0, 0, SHADE, SHADE); gl.clear(gl.DEPTH_BUFFER_BIT);
           boatPass('cast', cam, b, t, SHADE, SHADE);
         }
         gl.clearColor(0, 0, 0, 0);
-        if (over) {
+        if (over && !(q.lean && R.boat.fresh === R.boat.sized && R.boat.tick % 2)) {
+          R.boat.fresh = R.boat.sized;
           gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null);
           gl.bindFramebuffer(gl.FRAMEBUFFER, R.boat.mirF); gl.viewport(0, 0, R.boat.mw, R.boat.mh); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
           boatPass('boat', cam, b, t, R.boat.mw, R.boat.mh, boat.level);
@@ -1248,6 +1280,23 @@
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(R.P.layer.p); bind(R.P.layer.u, 'uSrc', 0, B.flatT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (boat.show > 0.01) {
+          // only around the deck
+          const lo = [w, h], hi = [0, 0], pad = 12 * w / canvas.clientWidth;
+          for (const x of [-1.95, 1.8]) for (const y of [0.45, 2.1]) for (const z of [-0.7, 0.5]) {
+            const v = [boat.at[0] + x - cam[0], boat.at[1] + y - cam[1], z - cam[2]], on = a => v[0] * a[0] + v[1] * a[1] + v[2] * a[2], d = Math.max(0.4, on(b.f)), s = [w / 2 + on(b.r) / d * FOCAL * h, h / 2 + on(b.u) / d * FOCAL * h];
+            for (const i of [0, 1]) { lo[i] = Math.min(lo[i], s[i] - pad); hi[i] = Math.max(hi[i], s[i] + pad); }
+          }
+          const bx = Math.max(0, Math.floor(lo[0])), by = Math.max(0, Math.floor(lo[1])), bw = Math.min(w, Math.ceil(hi[0])) - bx, bh = Math.min(h, Math.ceil(hi[1])) - by;
+          if (bw > 0 && bh > 0) {
+            gl.scissor(bx, by, bw, bh); gl.disable(gl.BLEND);
+            gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, B.pickF); gl.clear(gl.COLOR_BUFFER_BIT); boatPass('pick', cam, b, t, w, h);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(R.vq); gl.enable(gl.BLEND);
+            const L = R.P.line; gl.useProgram(L.p); bind(L.u, 'uSrc', 0, B.pickT); gl.uniform2f(L.u.uRes, w, h); gl.uniform1f(L.u.uShow, boat.show); gl.uniform1f(L.u.uWide, (canvas.clientWidth < 700 ? 2.6 : 4) * w / canvas.clientWidth);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+        }
         gl.disable(gl.SCISSOR_TEST);
         const dim = Math.max(state.night, state.gloom * 0.6);
         if (dim > 0.02) {

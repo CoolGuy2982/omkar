@@ -62,7 +62,7 @@
   function rig(parts) {
     const at = [0, 0, 0], sp = { y: null, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0 }, spring = (x, v, goal, k, d, dt) => { v += ((goal - x) * k - v * d) * dt; return [x + v * dt, v]; };
     const kick = {}, hot = {}, air = {}, fly = { pennant: 0, storm: 0 }; let swing = 0, vs = 0, lit = 1, clock = 0, ding = 0, vd = 0, walk = 0, tick = 0, knock = 0;
-    const KEYS = Object.keys(THINGS), state = { at, level: 0, pose: I(), draws: [], lampAt: [0, 0, 0], lampCol: [0, 0, 0], warmAt: [0, 0, 0], warmCol: [0, 0, 0], lit: 1, wind: 1, glows: [] };
+    const KEYS = Object.keys(THINGS), state = { at, level: 0, show: 1, pose: I(), draws: [], lampAt: [0, 0, 0], lampCol: [0, 0, 0], warmAt: [0, 0, 0], warmCol: [0, 0, 0], lit: 1, wind: 1, glows: [] };
     const piv = n => parts[n].pivot;
     return {
       state, point: null, weather: 0,
@@ -89,7 +89,8 @@
         tick += dt; knock *= Math.exp(-dt * 0.5); walk = Math.max(0, walk - dt * 0.45);
         for (const [k, on] of [['pennant', W === 1], ['storm', W === 2]]) fly[k] += ((on ? 1 : 0) - fly[k]) * (1 - Math.exp(-dt * 2.4));
         const D = state.draws; D.length = 0;
-        const add = (part, m, h, tint, fine) => D.push({ part, m: m || I(), hot: h || 0, tint: tint || [1, 1, 1], fine: !!fine });
+        const OF = { desk: 1, lamp: 1, scorpion: 2, crate: 2, fillS: 2, slate: 3, cradle: 4, fillC: 4, ballM: 4, ballL: 4, ballR: 4, cactus: 5, bell: 6, clapper: 6 };       // what belongs together, for the outlines
+        const add = (part, m, h, tint, fine) => D.push({ part, m: m || I(), hot: h || 0, tint: tint || [1, 1, 1], fine: !!fine, pick: OF[part] || 0, unseen: part.startsWith('fill') });
         const about = (p, ...ms) => chain(move(...p), ...ms, move(-p[0], -p[1], -p[2]));
         const up = k => move(0, 0.03 * hot[k] + 0.10 * Math.abs(Math.sin(air[k] * Math.PI * 2)) * air[k], 0);
         const wob = (k, f = 20) => Math.sin(clock * f) * (kick[k] || 0), yaw = Math.sin(clock * 0.43) * 0.018 * (1 + W) + sp.vr * 0.05, boom = about(piv('main'), turn('y', yaw));
@@ -100,7 +101,7 @@
         add('slate', about([piv('slate')[0], piv('slate')[1] - 0.24, piv('slate')[2]], up('slate'), turn('x', swing * 0.25 + wob('slate') * 0.10), turn('z', wob('slate', 17) * 0.05)), hot.slate);
         add('cactus', about(piv('cactus'), up('cactus'), turn('z', swing * 0.10 + wob('cactus') * 0.10), size(1, 1 + 0.05 * hot.cactus + 0.07 * wob('cactus', 15), 1)), hot.cactus);
         // the end balls take turns, as they do
-        const beat = Math.sin(tick * 4.4), far = 0.42 + 0.35 * knock; add('ballM', up('cradle'), hot.cradle); add('ballL', about(piv('ballL'), up('cradle'), turn('z', -Math.max(0, beat) * far)), hot.cradle); add('ballR', about(piv('ballR'), up('cradle'), turn('z', Math.max(0, -beat) * far)), hot.cradle);
+        const beat = Math.sin(tick * 4.4), far = 0.42 + 0.35 * knock; add('cradle', up('cradle'), hot.cradle); add('fillC', up('cradle'), hot.cradle); add('crate', null, hot.scorpion); add('fillS', null, hot.scorpion); add('ballM', up('cradle'), hot.cradle); add('ballL', about(piv('ballL'), up('cradle'), turn('z', -Math.max(0, beat) * far)), hot.cradle); add('ballR', about(piv('ballR'), up('cradle'), turn('z', Math.max(0, -beat) * far)), hot.cradle);
         const go = Math.sin(Math.min(1, walk) * Math.PI) * 0.09;
         add('scorpion', chain(up('scorpion'), move(go, Math.abs(Math.sin(clock * 30)) * 0.012 * (walk > 0 ? 1 : 0), -Math.abs(go) * 0.03), about(piv('scorpion'), turn('y', Math.sin(clock * 0.8) * 0.05 + (walk > 0 ? Math.sin(clock * 26) * 0.05 : 0)), size(1 + 0.05 * hot.scorpion))), hot.scorpion);
         add('bell', about(piv('bell'), turn('z', ding)), hot.bell); add('clapper', about(piv('clapper'), turn('z', ding * 1.7 - vd * 0.02)), hot.bell, null, true);

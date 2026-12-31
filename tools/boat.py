@@ -360,7 +360,8 @@ ball(.030, C['black'], IRON, 18, T(*(bk + np.array([0, .030, -.012])))); PB = LP
 tube([tuple(bk), tuple(bk + np.array([0, .035, -.020]))], .017, C['black'], IRON, 12)
 spin([(0, pz + .075), (.026, pz + .065), (.028, pz + .010), (.028, pz + .004)], C['black'], IRON, 22, PB); spin([(.0285, pz + .004), (.0285, pz - .004)], C['red'], PAINT, 22, PB); spin([(.028, pz - .004), (.028, pz - .05), (.019, pz - .06), (.018, .02), (.09, .014), (.095, 0)], C['black'], IRON, 26, PB)
 # the robot scorpion on its crate
-part('gear'); crate(stand(-.86), .52, .30, .20)
+part('crate'); crate(stand(-.86), .52, .30, .20)
+part('fillS'); block(.42, .20, .17, C['dark'], WOOD, .004, stand(-.86) @ T(-.02, 0, .28)); block(.50, .28, .18, C['dark'], WOOD, .004, stand(-.86) @ T(0, 0, .10))      # never seen, it only closes the gaps between the legs for the outline
 # CalcGPT, a chalkboard on an easel
 part('slate', (-.20, -.30, 1.1)); EA = stand(-.20); SL = EA @ T(0, 0, .15) @ R('x', 11)
 for sx in (-1, 1): tube([(sx * .25, -.05, 0), (sx * .20, .06, .66)], .014, C['ash'], WOOD, 8, M=EA)
@@ -371,10 +372,11 @@ for x in (-.305, .305): block(.036, .032, .475, C['larch'], WOOD, .005, SL @ T(x
 for z in (0, .44): block(.646, .032, .036, C['larch'], WOOD, .005, SL @ T(0, 0, z))
 block(.56, .06, .014, C['larch'], WOOD, .003, SL @ T(0, -.035, -.014)); tube([(-.10, -.045, 0), (-.03, -.045, 0)], .007, C['cream'], PAINT, 7, M=SL); tube([(.02, -.05, 0), (.07, -.04, 0)], .007, C['mint'], PAINT, 7, M=SL)
 # a Newton's cradle for the physics
-CR = stand(.43); part('gear'); crate(CR, .46, .30, .10); CR = CR @ T(0, 0, .11)
+CR = stand(.43); part('cradle', tuple((CR @ T(0, 0, .11)).translation)); crate(CR, .46, .30, .10); CR = CR @ T(0, 0, .11)
 for y in (-.095, .095):
     tube([(-.19, y, 0), (-.19, y, .40), (-.175, y, .425), (.175, y, .425), (.19, y, .40), (.19, y, 0)], .0095, C['brass'], BRASS, 8, M=CR)
 block(.44, .25, .022, C['dark'], WOOD, .005, CR @ T(0, 0, .008))
+part('fillC'); block(.36, .17, .41, C['dark'], WOOD, .004, CR @ T(0, 0, .21)); block(.44, .28, .09, C['dark'], WOOD, .004, CR @ T(0, 0, -.055))
 R0 = .040
 def balls(ids):
     for k in ids:
