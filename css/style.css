@@ -126,6 +126,7 @@ tr:last-child > * { border-bottom: 1px solid var(--line); }
   .stage > img { object-position: 50% 50%; }
   .say p { font-size: 21px; }
   .w { padding-block: 0.14em 0.18em; }
+  .stage pre { font-size: clamp(8.5px, 2.65vw, 16px); line-height: 1.6; }
   .do button, .do a, nav a { padding: 6px 0; }
   .stage .yt span { font-size: 15px; }
   table, tbody { display: block; }
