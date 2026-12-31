@@ -41,6 +41,7 @@
     dlp: youtube('2QcAVUF1WH4', 'dlp', 'my Dream Learn Pitch video', '5:00'),
     check: photo('media/check', 'Omkar holding a $10,000 check made out to CalcGPT'),
     second: photo('media/second', 'Omkar holding a 2nd place certificate at the Dream Learn Pitch finale'),
+    cranes: photo('media/cranes', 'A flock of folded paper cranes on a desk'),
     crane: clip('crane', 'The page the paper cranes opened, with a crane that turns and the words So you’ve unfolded me'),
     film: youtube('RINb7-2_pzs', 'crane-film', 'the video from the paper cranes', '2:28'),
 
