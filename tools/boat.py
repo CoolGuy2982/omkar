@@ -164,7 +164,7 @@ stem = [(STEM(z) - .02, 0, z) for z in np.linspace(-.2, 1.42, 18)]
 timber(line + stem[1:], lambda t: .075, lambda t: .12 + .04 * math.sin(t * math.pi), C['oak'], 1)
 timber([(-2.17 - .20 * (z + .02) - .035, 0, z) for z in np.linspace(-.16, .90, 10)], lambda t: .07, lambda t: .10 - .035 * t, C['oak'], -1)
 
-# transom, four boards let into the plank ends, with the name of her port
+# transom, four boards let into the plank ends, with her owner's name
 q, L = section(0); zs = np.linspace(q[0, 1], q[-1, 1], 30); ys = np.interp(zs, q[:, 1], q[:, 0]) + .012
 # (the outer face carries the lettering, so its measure runs 4 to 5 across a metre)
 for face, off in ((-1, -.04), (1, 0)):

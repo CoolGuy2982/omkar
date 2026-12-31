@@ -38,9 +38,8 @@
     const inside = (r, f) => { g.save(); g.beginPath(); g.rect(...r); g.clip(); g.translate(r[0], r[1]); f(r[2], r[3]); g.restore(); };
     g.textAlign = 'center';
     inside(ART.name, (w, h) => { g.font = face(800, 232); g.fillStyle = '#12303d'; g.fillText('Hi, I’m Omkar', w / 2, 196, w * 0.98); });
-    inside(ART.port, (w, h) => {                                                                    // her owner to port of the rudder, her home to starboard
-      g.fillStyle = '#fff2d2'; g.font = face(800, 82); g.fillText('Omkar', 205, 92, 350); g.font = face(600, 54); g.fillText('Mamidpalliwar', 205, 162, 370);
-      g.font = face(800, 62); g.fillText('Indianapolis', 696, 92, 360); g.font = face(600, 54); g.fillText('Indiana', 696, 162, 260);
+    inside(ART.port, () => {                                                                        // her owner, either side of the rudder
+      g.fillStyle = '#fff2d2'; g.font = face(800, 62); g.fillText('Omkar', 205, 128, 350); g.fillText('Mamidpalliwar', 696, 128, 372);
     });
     inside(ART.slate, (w, h) => {
       g.fillStyle = '#20302d'; g.fillRect(0, 0, w, h);
