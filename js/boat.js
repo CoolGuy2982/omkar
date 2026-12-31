@@ -108,7 +108,7 @@
         // lamps for the dark: one under the boom to see by, and the same warnings in lights
         const dark = night, on = (part, p, scale, tint) => { const q = piv(part); add(part, chain(move(...p), turn('z', -sp.pitch + swing), size(scale), move(-q[0], -q[1], -q[2])), 0, tint); };
         const G = state.glows; G.length = 0; const glow = (p, r, col) => G.push(...apply(state.pose, p), r, ...col);
-        const under = [-0.55, 1.66, 0.10]; on('lightA', under, 1.15, [1.9 * dark + 0.12, 1.15 * dark + 0.1, 0.5 * dark + 0.08]); glow(under, 1.5, [1.0, 0.62, 0.26]);
+        const under = [-0.55, 1.675, 0.10]; on('lightA', under, 1.15, [1.9 * dark + 0.12, 1.15 * dark + 0.1, 0.5 * dark + 0.08]); glow(under, 1.5, [1.0, 0.62, 0.26]);
         const RED = [1.5, 0.10, 0.05], WHITE = [1.5, 1.25, 0.95], sig = [null, [RED, WHITE], [RED, RED]][W];
         if (dark > 0.3 && sig) sig.forEach((col, i) => { const p = [0.66, 3.74 - i * 0.30, -0.10]; on(i ? 'lightB' : 'lightA', p, 1.15, col.map(v => v * dark * 1.5)); glow(p, 1.1, col); });
         const lens = [-1.576, 1.388, 0.151]; glow(lens, 0.36, [0.55, 0.80, 1.0]);

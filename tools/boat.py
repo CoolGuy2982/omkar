@@ -363,12 +363,12 @@ spin([(0, pz + .075), (.026, pz + .065), (.028, pz + .010), (.028, pz + .004)], 
 part('crate'); crate(stand(-.86), .52, .30, .20)
 part('fillS'); block(.30, .10, .10, C['dark'], WOOD, .004, stand(-.86) @ T(-.05, 0, .25)); block(.50, .28, .18, C['dark'], WOOD, .004, stand(-.86) @ T(0, 0, .10))      # never seen, it only closes the gaps between the legs for the outline
 # CalcGPT, a chalkboard on an easel
-part('slate', (-.20, -.30, 1.1)); EA = stand(-.20); SL = EA @ T(0, 0, .15) @ R('x', 11)
-for sx in (-1, 1): tube([(sx * .25, -.05, 0), (sx * .20, .06, .66)], .014, C['ash'], WOOD, 8, M=EA)
-tube([(0, .30, 0), (0, .08, .64)], .014, C['ash'], WOOD, 8, M=EA)
+part('slate', (-.20, -.30, 1.1)); EA = stand(-.20); SL = EA @ T(0, 0, .15) @ R('x', -11)      # it leans back, and everything that holds it stays behind it
+for sx in (-1, 1): tube([(sx * .27, .033, -.146), (sx * .20, .033, .54)], .014, C['ash'], WOOD, 8, M=SL); tube([(sx * .235, -.045, -.030), (sx * .235, .036, -.030)], .009, C['brass'], BRASS, 8, M=SL)
+block(.50, .016, .034, C['ash'], WOOD, .004, SL @ T(0, .054, .36)); tube([(0, .36, 0), (0, .172, .60)], .013, C['ash'], WOOD, 8, M=EA)
 block(.60, .014, .42, C['slate'], PAINT, .002, SL @ T(0, .0, .22))
 grid(lambda i, j: (-.29 + .58 * i, -.011, .02 + .40 * j), 1, 1, C['slate'], ART, lambda i, j: (1 + i * .9999, j), M=SL, toward=(0, -1, 0))
-for x in (-.305, .305): block(.036, .032, .475, C['larch'], WOOD, .005, SL @ T(x, 0, .22), grain='z')
+for x in (-.305, .305): block(.036, .030, .404, C['larch'], WOOD, .004, SL @ T(x, 0, .22), grain='z')
 for z in (0, .44): block(.646, .032, .036, C['larch'], WOOD, .005, SL @ T(0, 0, z))
 block(.56, .06, .014, C['larch'], WOOD, .003, SL @ T(0, -.035, -.014)); tube([(-.10, -.045, 0), (-.03, -.045, 0)], .007, C['cream'], PAINT, 7, M=SL); tube([(.02, -.05, 0), (.07, -.04, 0)], .007, C['mint'], PAINT, 7, M=SL)
 # a Newton's cradle for the physics
@@ -376,7 +376,7 @@ CR = stand(.43); part('cradle', tuple((CR @ T(0, 0, .11)).translation)); crate(C
 for y in (-.095, .095):
     tube([(-.19, y, 0), (-.19, y, .40), (-.175, y, .425), (.175, y, .425), (.19, y, .40), (.19, y, 0)], .0095, C['brass'], BRASS, 8, M=CR)
 block(.44, .25, .022, C['dark'], WOOD, .005, CR @ T(0, 0, .008))
-part('fillC'); block(.36, .17, .41, C['dark'], WOOD, .004, CR @ T(0, 0, .21)); block(.44, .28, .09, C['dark'], WOOD, .004, CR @ T(0, 0, -.055))
+part('fillC'); block(.35, .15, .39, C['dark'], WOOD, .004, CR @ T(0, 0, .21)); block(.44, .28, .09, C['dark'], WOOD, .004, CR @ T(0, 0, -.055))
 R0 = .040
 def balls(ids):
     for k in ids:
@@ -406,7 +406,7 @@ for k in range(3):
     for i in range(7): spin([(0, 0), (.010, .012), (.008, .026), (0, .034)], C['cream'], PAINT, 6, fl @ R('z', i * 51.4) @ R('y', 52) @ Matrix.Diagonal((1, .45, 1, 1)))
     ball(.008, C['yellow'], PAINT, 8, fl @ T(0, 0, .010))
 # the robot scorpion, plated and jointed, walking the rail
-SC = stand(-.86) @ T(-.06, -.01, .213 + .052 * 1.4) @ R('z', -12) @ Matrix.Scale(1.4, 4); part('scorpion', tuple(SC.translation))
+SC = stand(-.86) @ T(-.10, -.01, .213 + .052 * 1.32) @ R('z', -12) @ Matrix.Scale(1.32, 4); part('scorpion', tuple(SC.translation))
 for i, (x, w, h) in enumerate(((.075, .034, .024), (.040, .043, .030), (.003, .046, .032), (-.034, .043, .030), (-.069, .034, .025))):
     block(.032, w * 2, h * 1.3, C['yellow'] if i % 2 == 0 else C['black'], PAINT, .009, SC @ T(x, 0, 0)); 
     if 0 < i < 4: block(.020, w * .9, .012, C['mint'], GLOW, .004, SC @ T(x, 0, h * .72))
@@ -438,10 +438,10 @@ for f in (0, 1): grid(lambda i, j: (FL[0] - .015 - i / 16 * .66, FL[1] + .001 * 
 for name, z in (('lightA', 3.80), ('lightB', 3.52)):
     part(name, (FL[0] - .07, FL[1], z)); LM = T(FL[0] - .07, FL[1], z)
     spin([(0, -.085), (.048, -.085), *arc(.052, -.079, .006, -90, 60, 3), (.040, -.062)], C['brass'], BRASS, 20, LM)
-    spin([(.036, -.062), (.043, -.045), (.040, -.036), (.047, -.020), (.043, -.010), (.049, .004), (.043, .016), (.047, .028), (.040, .042), (.036, .050)], C['cream'], GLASS, 22, LM)
+    spin([(.034, -.063), (.040, -.050), (.0445, -.030), (.046, -.006), (.0445, .018), (.040, .038), (.035, .051)], C['cream'], GLASS, 22, LM)
     spin([(.044, .048), (.052, .052), (.050, .062), (.030, .078), (.026, .096), (.032, .100), (.018, .112), (0, .114)], C['brass'], BRASS, 20, LM)
-    for a in (0, 120, 240): tube([(.052 * math.cos(math.radians(a)), .052 * math.sin(math.radians(a)), -.066), (.055 * math.cos(math.radians(a)), .055 * math.sin(math.radians(a)), .0), (.050 * math.cos(math.radians(a)), .050 * math.sin(math.radians(a)), .054)], .0035, C['brass'], BRASS, 5, M=LM)
-    tube([(.030 * math.cos(a), 0, .112 + .034 * math.sin(a)) for a in np.linspace(0, math.pi, 9)], .0035, C['brass'], BRASS, 5, M=LM)
+    for a in (0, 120, 240): tube([(.049 * math.cos(math.radians(a)), .049 * math.sin(math.radians(a)), -.076), (.055 * math.cos(math.radians(a)), .055 * math.sin(math.radians(a)), -.006), (.049 * math.cos(math.radians(a)), .049 * math.sin(math.radians(a)), .056)], .0035, C['brass'], BRASS, 5, M=LM)
+    tube([(.028 * math.cos(a), 0, .100 + .048 * math.sin(a)) for a in np.linspace(0, math.pi, 9)], .0035, C['brass'], BRASS, 5, M=LM)
 part('burgee', (MX, 0, TOP)); tube([(MX, 0, TOP + .03), (MX, 0, TOP + .34)], .006, C['iron'], IRON, 6)
 for f in (0, 1): grid(lambda i, j: (MX - .008 - i / 10 * .34, .001 * f, TOP + .25 + (j / 4 * 2 - 1) * .075 * (1 - i / 10 * .55)), 10, 4, C['mint'], FLAG, lambda i, j: (i / 10 * .4 + 4, j / 4), flip=bool(f))
 
