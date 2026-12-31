@@ -104,9 +104,9 @@ section:has(.stage) {
 .stage.scrubs { cursor: ew-resize; }
 /* with the sailcloth up, the real views stay in place for pressing and reading aloud, unseen */
 .hung .stage { overflow: visible; }
-.hung .stage > .now:not(.film) { opacity: 0; }
-.hung .stage > .yt.now { opacity: 1; background: none; }
-.hung .stage > .yt img { opacity: 0; }
+.hung .stage:not(.bare) > .now:not(.film) { opacity: 0; }
+.hung .stage:not(.bare) > .yt.now { opacity: 1; background: none; }
+.hung .stage:not(.bare) > .yt img { opacity: 0; }
 .stage pre {
   margin: 0; display: grid; align-content: center;
   padding: 0 4%;

@@ -233,13 +233,13 @@
     if (!w.tex) {
       w.tex = cloth.texture(); w.shape = 16 / 9;
       if (w.code) cloth.put(w.tex, lettered(w.code), true);
-      else { const i = new Image(); i.decoding = 'async'; i.onload = () => { if (!w.rolling) { cloth.put(w.tex, i, true); if (!w.clip && !w.youtube) w.shape = i.naturalWidth / i.naturalHeight; else w.whole = i.naturalWidth / i.naturalHeight; } w.ready = true; }; i.src = w.clip ? `${w.clip}.webp` : w.photo; }
+      else { const i = new Image(); i.crossOrigin = 'anonymous'; i.onerror = () => { w.bare = w.ready = true; }; i.onload = () => { if (!w.rolling) try { cloth.put(w.tex, i, true); if (!w.clip && !w.youtube) w.shape = i.naturalWidth / i.naturalHeight; else w.whole = i.naturalWidth / i.naturalHeight; } catch (e) { w.bare = true; } w.ready = true; }; i.src = w.clip ? `${w.clip}.webp` : w.photo; }
       if (w.code) w.ready = true;
     }
     const v = w.clip && w.view;
     if (v && v.readyState >= 2 && !v.seeking && v.currentTime !== w.shownAt) {
       try { cloth.put(w.tex, v); if (!w.rolling) { cloth.gl.texParameteri(cloth.gl.TEXTURE_2D, cloth.gl.TEXTURE_MIN_FILTER, cloth.gl.LINEAR); w.rolling = true; } w.ready = true; w.whole = v.videoWidth / v.videoHeight; w.shownAt = v.currentTime; }
-      catch (e) { if (!w.asked) { w.asked = true; fetch(v.src).then(r => r.blob()).then(b => { v.src = URL.createObjectURL(b); this_run(); }).catch(() => {}); } }
+      catch (e) { if (!w.asked) { w.asked = true; fetch(v.src).then(r => r.blob()).then(b => { v.src = URL.createObjectURL(b); this_run(); }).catch(() => { w.bare = true; }); } else w.bare = true; }
     }
     return w;
   }
@@ -266,7 +266,8 @@
       const w = s.words[s.at]; feed(w); if (s.seen) feed(s.words[(s.at + 1) % s.words.length]);
       if (m.on !== w && w.ready) { m.from = m.on; m.on = w; m.fade = m.from ? 0 : 1; }
       const ease = k => 1 - Math.exp(-dt * k), film = !!s.film, on = m.on || w;
-      m.fade = Math.min(1, m.fade + dt * 4); m.show += ((on.ready && !film ? 1 : 0) - m.show) * ease(6);
+      s.root.classList.toggle('bare', !!w.bare);                 // if a picture can't go on the cloth, the page shows it as it is
+      m.fade = Math.min(1, m.fade + dt * 4); m.show += ((on.ready && !film && !on.bare ? 1 : 0) - m.show) * ease(6);
       m.shape += ((film ? 16 / 9 : on.shape || 16 / 9) - m.shape) * (m.show < 0.05 ? 1 : ease(7));
       m.slack += ((film ? 0.06 : still.matches ? 0.35 : wide ? 1 : 0.6) - m.slack) * ease(3); m.pull = still.matches || film ? 0 : pull;
       const full = r.width / r.height, pw = m.shape < full ? r.height * m.shape : r.width, ph = m.shape < full ? r.height : r.width / m.shape;

@@ -748,12 +748,12 @@
   uniform float uSolid, uFloor;
   // the bed: ribbed sand, with the light of the surface still moving over it
   vec3 bed(vec3 p, float t){
-    vec2 q = p.xz; vec4 n = texture(uNoise, q * 0.045); float w = q.x * 2.1 + q.y * 0.9 + n.r * 5.0, e = clamp(t * 0.055, 0.0, 1.0);
+    vec2 q = p.xz; vec4 n = texture(uNoise, q * 0.045); float w = q.x * 13.0 + q.y * 5.0 + n.r * 26.0 + texture(uNoise, q * 0.21).a * 7.0, e = smoothstep(3.0, 15.0, t);
     float rib = sin(w) * 0.5 + sin(w * 2.0 + 1.0) * 0.18, lee = cos(w);
-    vec3 c = mix(vec3(0.30, 0.25, 0.17), vec3(0.42, 0.36, 0.25), n.a) * (1.0 + (rib * 0.16 + lee * 0.20) * (1.0 - e));
+    vec3 c = mix(vec3(0.30, 0.25, 0.17), vec3(0.42, 0.36, 0.25), n.a) * (1.0 + (rib * 0.20 + lee * 0.30) * (1.0 - e));
     c *= 0.80 + 0.35 * texture(uNoise, q * 0.9).r;
     vec2 g = q * 2.2, id = floor(g), f = fract(g) - 0.5; float r = hash12(id + 4.0);       // pebbles and shell
-    if (r > 0.86) c = mix(c, mix(vec3(0.55, 0.52, 0.45), vec3(0.13, 0.12, 0.11), step(0.94, r)), smoothstep(0.10 + 0.2 * (r - 0.86), 0.04, length(f - (vec2(hash12(id + 1.3), r) - 0.5) * 0.5)) * (1.0 - e));
+    if (r > 0.86) c = mix(c, vec3(0.62, 0.58, 0.50) * (0.6 + 3.0 * (r - 0.86)), smoothstep(0.075, 0.045, length(f - (vec2(hash12(id + 1.3), r) - 0.5) * 0.5)) * (1.0 - e));
     float k = textureLod(uD, vec3(q * 0.42 / TILE.y, 2), 1.0 + t * 0.1).a;
     return c * vec3(0.52, 0.86, 1.12) * (1.15 + 2.6 * max(k - 0.9, 0.0));
   }
@@ -1016,7 +1016,7 @@
       if (B.sized === key) return;
       B.sized = key;
       (B.old || []).forEach(f => f());
-      const T = gl.TEXTURE_2D, FB = gl.FRAMEBUFFER, RB = gl.RENDERBUFFER, n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+      const T = gl.TEXTURE_2D, FB = gl.FRAMEBUFFER, RB = gl.RENDERBUFFER, n = Math.min(w * h > 1.9e6 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
       const rb = (fmt, W, H, s) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(RB, r); if (s) gl.renderbufferStorageMultisample(RB, s, fmt, W, H); else gl.renderbufferStorage(RB, fmt, W, H); return r; };
       const col = rb(gl.RGBA8, w, h, n), dep = rb(gl.DEPTH_COMPONENT24, w, h, n), msF = gl.createFramebuffer();
       gl.bindFramebuffer(FB, msF); gl.framebufferRenderbuffer(FB, gl.COLOR_ATTACHMENT0, RB, col); gl.framebufferRenderbuffer(FB, gl.DEPTH_ATTACHMENT, RB, dep);

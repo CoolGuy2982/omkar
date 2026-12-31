@@ -73,7 +73,7 @@
   // Middle and reach of each thing, for the buttons laid over them.
   const THINGS = {
     scorpion: [[-1.05, 0.86, -0.92], 0.24], lead: [[-1.86, 0.42, -0.86], 0.24], lamp: [[-1.60, 0.78, -0.05], 0.22], compass: [[-0.34, 0.60, -0.30], 0.20],
-    slate: [[0.42, 0.66, -0.42], 0.24], bell: [[0.72, 1.36, -0.16], 0.17], cactus: [[1.62, 1.36, -0.04], 0.34], signal: [[0.44, 4.45, -0.08], 0.44],
+    slate: [[0.42, 0.66, -0.42], 0.24], bell: [[0.72, 1.36, -0.16], 0.17], cactus: [[1.62, 1.36, -0.04], 0.34], signal: [[0.44, 4.66, -0.08], 0.56],
   };
 
   // Everything that moves: how the boat sits on the water, and what each part does.
