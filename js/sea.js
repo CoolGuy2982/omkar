@@ -364,7 +364,19 @@
     gl_Position = vec4(e.x * ${(2 * FOCAL).toFixed(3)} * uRes.y / uRes.x, e.y * ${(2 * FOCAL).toFixed(3)}, (e.z * (f + n) - 2.0 * f * n) / (f - n), e.z);
   }`;
 
-  const SEA_F = HEAD + VIEW + `
+  // how far the water at q is from the planking, measured along the waterline tools/boat.py draws
+  const HULL = `
+  float hull(vec2 q){ float x = clamp(q.x, -2.2, 2.1); return max(abs(q.y) - (0.8891 + x * (-0.1306 + x * (-0.2152 + x * (-0.0218 + x * (0.0132 + x * 0.0081))))), max(q.x - 2.10, -2.22 - q.x)); }`;
+
+  // the sea again, only as something that can hide the boat, and with a dry hole where the boat is
+  const COVER = `#version 300 es
+  precision highp float;
+  in vec3 vW;
+  uniform vec4 uHull;
+  out vec4 o;` + HULL + `
+  void main(){ if (hull(vW.xz - uHull.xy) < -0.02) discard; o = vec4(0.0); }`;
+
+  const SEA_F = HEAD + VIEW + HULL + `
   in vec2 vP;
   in vec3 vW;
   out vec4 o;
@@ -401,13 +413,12 @@
     body += vec3(0.016, 0.125, 0.112) * sl * lift * lift * (0.014 + 1.35 * back * face) * exp(-t * 0.014);
     foam *= mix(1.0, 0.4, smoothstep(12.0, 50.0, t));     // far off it blurs into pale smears
     if (uHull.w > 0.5){
-      vec2 q = (vW.xz - uHull.xy) / vec2(2.75, 1.12);
-      float e = length(q);
-      body *= 1.0 - 0.6 * smoothstep(1.5, 0.9, e);
+      vec2 q = vW.xz - uHull.xy; float d = hull(q), stir = texture(uNoise, q * vec2(0.35, 0.9) - vec2(uTime * -0.10, 0.0)).a;
+      body *= 1.0 - 0.6 * smoothstep(0.9, 0.0, d);
       body += uLampCol * vec3(0.10, 0.9, 0.7) * 0.020 / (1.0 + 0.55 * dot(vW - uLamp, vW - uLamp));
-      // water pushed aside by the hull, and what it leaves behind
-      float wake = smoothstep(0.55, 0.05, abs(abs(q.y) - 0.35 - 0.16 * max(0.0, -q.x - 0.8))) * smoothstep(-3.4, -0.9, q.x) * step(q.x, -0.7);
-      foam = max(foam, 0.62 * smoothstep(1.22, 1.02, e) + 0.36 * wake);
+      // a bead of foam along the planking, a curl at the stem, and what the transom leaves behind
+      float curl = smoothstep(-0.4, 1.9, q.x), trail = smoothstep(0.34, 0.0, abs(abs(q.y) - 0.30 - 0.13 * max(0.0, -q.x - 2.2))) * smoothstep(-7.0, -2.3, q.x) * step(q.x, -2.15);
+      foam = max(foam, smoothstep(0.05 + 0.20 * stir + 0.24 * curl * stir, 0.0, d) * (0.55 + 0.25 * curl) + trail * stir * 0.62);
     }
     vec3 c = mix(body, refl, F);
     // sun glitter: the share of tiny facets that point the sun at the eye
@@ -418,7 +429,7 @@
     c += uSunCol * min(fresnel(max(dot(V, h), 0.0)) * P / (4.0 * hy * hy * max(nv, 0.06)) * 0.055, 26.0);
     // foam
     if (foam > 0.01){
-      float b = texture(uNoise, vP * 0.42).b * 0.6 + texture(uNoise, vP * 1.53 + 0.2).b * 0.4;
+      float b = texture(uNoise, vP * 0.42).b * 0.45 + texture(uNoise, vP * 1.53 + 0.2).b * 0.35 + texture(uNoise, vP * 3.7 + 0.5).b * 0.20;
       float k = smoothstep(1.0 - foam, 1.35 - foam * 0.75, 1.0 - b);
       vec3 fc = sky * 1.5 + uSunCol * (0.030 + 0.10 * max(dot(n, uSun), 0.0));
       c = mix(c, fc, k * 0.82);
@@ -468,25 +479,36 @@
   in vec3 p;
   layout(location = 1) in vec3 aN;
   layout(location = 2) in vec3 aC;
-  layout(location = 3) in vec3 aT;
+  layout(location = 3) in vec2 aU;
+  layout(location = 4) in float aO;
+  layout(location = 5) in float aM;
   uniform mat4 uPart, uPose, uShadeM;
-  uniform vec3 uEye, uFwd, uRight, uUp;
+  uniform vec3 uEye, uFwd, uRight, uUp, uLow, uHigh;
   uniform vec2 uRes;
-  uniform float uTime, uFlip, uCast;
-  out vec3 vN, vC, vT, vW, vL;
+  uniform float uTime, uFlip, uCast, uWind;
+  out vec3 vN, vC, vW, vL;
+  out vec2 vU;
+  out float vO;
+  flat out float vM;
   out vec4 vS;
   void main(){
-    vec3 l = p;
-    if (aT.z > 6.5){ float k = max(0.0, -l.x - 0.09); l.z += sin(uTime * 7.0 + l.x * 9.0) * 0.16 * k; l.y += sin(uTime * 5.0 + l.x * 6.0) * 0.05 * k; }
+    vec3 l = mix(uLow, uHigh, p), n = aN;
+    if (aM > 10.5){                                       // bunting streams from the hoist
+      float u = aU.x >= 4.0 ? (aU.x - 4.0) * 2.5 : aU.x >= 2.0 ? aU.x - 2.0 : aU.x, a = uTime * (4.5 + 1.8 * uWind) - u * 7.5;
+      l.z += (sin(a) * 0.105 + sin(a * 1.7 + 1.0) * 0.03) * u; l.y += sin(a * 0.8 + aU.y * 1.5) * 0.030 * u - u * u * 0.10 / uWind;
+      n.x += cos(a) * 0.9 * (0.3 + u);
+    } else if (aM > 3.5 && aM < 4.5){                     // canvas breathes
+      float a = uTime * (1.3 + uWind) + aU.x * 3.1 + aU.y * 2.3; l.z += sin(a) * 0.006 * uWind; n.x += cos(a) * 0.045 * uWind;
+    }
     vec4 q = uPart * vec4(l, 1.0), w = uPose * q;
-    vL = q.xyz; vW = w.xyz; vC = aC; vT = aT;
-    vN = mat3(uPose) * mat3(uPart) * aN;
-    vS = uShadeM * vec4(vW + normalize(vN) * 0.03, 1.0);
+    vL = l; vW = w.xyz; vC = aC; vU = aU; vO = aO; vM = aM;
+    vN = mat3(uPose) * mat3(uPart) * n;
+    vS = uShadeM * vec4(vW + normalize(vN) * 0.02, 1.0);
     if (uCast > 0.5){ gl_Position = uShadeM * w; return; }
     vec3 v = vec3(vW.x, uFlip > -90.0 ? 2.0 * uFlip - vW.y : vW.y, vW.z) - uEye;
     vec3 e = vec3(dot(v, uRight), dot(v, uUp), dot(v, uFwd));
-    const float n = 0.12, f = 9000.0;
-    gl_Position = vec4(e.x * ${(2 * FOCAL).toFixed(3)} * uRes.y / uRes.x, e.y * ${(2 * FOCAL).toFixed(3)}, (e.z * (f + n) - 2.0 * f * n) / (f - n), e.z);
+    const float nr = 0.12, f = 9000.0;
+    gl_Position = vec4(e.x * ${(2 * FOCAL).toFixed(3)} * uRes.y / uRes.x, e.y * ${(2 * FOCAL).toFixed(3)}, (e.z * (f + nr) - 2.0 * f * nr) / (f - nr), e.z);
   }`;
 
   const EMPTY = `#version 300 es
@@ -496,68 +518,118 @@
 
   const BOAT_F = HEAD + VIEW + `
   precision highp sampler2DShadow;
-  in vec3 vN, vC, vT, vW, vL;
+  in vec3 vN, vC, vW, vL;
+  in vec2 vU;
+  in float vO;
+  flat in float vM;
   in vec4 vS;
   out vec4 o;
   uniform sampler2D uPaint;
   uniform sampler2DShadow uShade;
-  uniform vec3 uLamp, uLampCol;
+  uniform vec3 uLamp, uLampCol, uWarm, uWarmCol, uTint;
   uniform float uFlip, uHot, uLit;
+
+  // a line of a given half width at zero, kept from flickering when it gets thin
+  float line(float d, float w){ float e = fwidth(d) + 1e-5; return smoothstep(w + e, w - e, abs(d)) * min(1.0, w * 2.0 / e); }
+  vec4 art(vec4 r, vec2 u){ if (any(lessThan(u, vec2(0.004))) || any(greaterThan(u, vec2(0.996)))) return vec4(0.0); return texture(uPaint, (r.xy + vec2(u.x, 1.0 - u.y) * r.zw) / vec2(2048.0, 1024.0)); }
+  vec3 over(vec3 c, vec4 a){ return a.a > 0.0 ? c * (1.0 - a.a) + pow(a.rgb / a.a, vec3(2.2)) * a.a : c; }
+
   void main(){
     if (uFlip > -90.0 && vW.y < uFlip - 0.05) discard;
-    float mat = floor(vT.z + 0.5);
+    int m = int(vM + 0.5);
     vec3 n = normalize(vN), eye = uCam;
     if (uFlip > -90.0) eye.y = 2.0 * uFlip - eye.y;
-    vec3 V = normalize(eye - vW), alb = vC;
-    float glow = 0.0, gloss = 0.35;
-    if (mat == 1.0){                                      // hull, painted by height
-      float e = fwidth(vL.y) * 0.7;
-      alb = mix(alb, vec3(0.965, 0.918, 0.824), smoothstep(-e, e, 0.175 - vL.y));
-      alb = mix(alb, vec3(0.13, 0.27, 0.31), smoothstep(-e, e, 0.095 - vL.y));
-      alb = mix(alb, vec3(0.80, 0.36, 0.26), smoothstep(-e, e, -0.05 - vL.y));
+    vec3 V = normalize(eye - vW), alb = pow(vC, vec3(2.2)), self = vec3(0.0), thru = vec3(0.0);
+    float gloss = 0.25, tight = 40.0, metal = 0.0, gold = 0.0, face = sign(eye.z - vW.z), dark = max(uNight, uGloom * 0.65);
+    if ((m == 4 || m == 11) && dot(n, V) < 0.0) n = -n;
+
+    if (m == 1){                                          // painted planking
+      float k = floor(vU.y), f = fract(vU.y);
+      vec4 g = texture(uNoise, vec2(vU.x * 0.31, vU.y * 0.27));
+      alb *= 0.93 + 0.12 * g.r;                           // laid on with a brush
+      float y = vL.y - 0.035 - 0.012 * vL.x * vL.x * 0.2, e = fwidth(y) * 0.7 + 1e-5;
+      vec3 red = vec3(0.36, 0.070, 0.045) * (0.8 + 0.4 * g.a), navy = vec3(0.018, 0.045, 0.070);
+      if (k > 7.5) alb = navy * (0.9 + 0.3 * g.r);
+      vec2 u = vec2(vL.z < 0.0 ? (vL.x + 1.72) / 2.46 : (0.74 - vL.x) / 2.46, (vL.y - 0.115) / 0.400);
+      vec4 a = art(vec4(0.0, 0.0, 1536.0, 250.0), u);
+      gold = a.a > 0.0 ? smoothstep(0.40, 0.60, a.g / a.a) * smoothstep(0.75, 0.45, a.b / a.a) * a.a : 0.0;
+      alb = over(alb, a);
+      if (k > 7.5){ float cove = line(f - 0.30, 0.055) * smoothstep(0.12, 0.2, vU.x) * smoothstep(4.62, 4.5, vU.x); alb = mix(alb, vec3(0.80, 0.50, 0.13), cove); gold = max(gold, cove); }
+      alb = mix(alb, navy, smoothstep(-e, e, 0.028 - y)); alb = mix(alb, red, smoothstep(-e, e, -0.012 - y));
+      gold *= smoothstep(-e, e, y - 0.028);
+      alb *= mix(1.0, 0.80 + 0.25 * g.b, smoothstep(0.16, 0.0, y) * 0.7);                                  // where the sea has worked at it
+      // rivet heads, stopped and painted over, still telling under the paint
+      vec2 r = vec2((fract(vU.x / 0.145) - 0.5) * 0.145, (f - 0.10) * 0.15); float d = length(r), fade = smoothstep(0.012, 0.004, fwidth(vU.x));
+      if (k > 0.5){ alb *= 1.0 - 0.22 * smoothstep(0.0075, 0.0055, d) * smoothstep(0.003, 0.0055, d) * fade; n = normalize(n + vec3(r.x, r.y, 0.0) * 40.0 * smoothstep(0.0075, 0.004, d) * fade); }
+      gloss = 0.55;
+    } else if (m == 2){                                   // oiled and varnished timber
+      vec4 a = texture(uNoise, vec2(vU.x * 0.16, vU.y * 2.3)), b = texture(uNoise, vec2(vU.x * 0.55 + 0.3, vU.y * 9.0));
+      float g = a.r * 0.6 + b.a * 0.4, ring = smoothstep(0.35, 0.65, fract(g * 7.0));
+      alb *= mix(vec3(0.62, 0.52, 0.44), vec3(1.16, 1.12, 1.04), g) * (0.88 + 0.16 * ring); gloss = 0.6; tight = 60.0;
+    } else if (m == 3){                                   // laid rope, three strands
+      float w = fwidth(vU.x * 62.0), s = fract(vU.x * 62.0 + vU.y * 2.0), h = abs(s - 0.5) * 2.0, k = smoothstep(0.9, 0.35, w);
+      alb *= mix(1.0, mix(1.12, 0.50, h * h), k); gloss = 0.03;
+    } else if (m == 4){                                   // tanned canvas, cloths seamed up and down
+      vec2 q = vU; float c = q.x / 0.36, e = (fract(c) - 0.5) * 0.36, sd = abs(e);
+      vec4 g = texture(uNoise, q * 0.21), g2 = texture(uNoise, q * 1.7);
+      alb = mix(alb, vec3(dot(alb, vec3(0.4))), 0.16) * vec3(0.66, 0.62, 0.56) * (0.74 + 0.42 * g.r + 0.12 * (g2.a - 0.5) + 0.05 * sin(floor(c) * 12.9));
+      float seam = line(sd - 0.016, 0.0022), lap = smoothstep(0.018, 0.012, sd), st = line(sd - 0.010, 0.0014) * step(0.42, fract(q.y * 42.0));
+      alb *= 1.0 - 0.34 * seam - 0.14 * lap; alb = mix(alb, vec3(0.55, 0.34, 0.20), st * 0.6 * smoothstep(0.02, 0.004, fwidth(q.y)));
+      n = normalize(n + vec3(e * 5.0 * lap, 0.0, 0.0) + (g2.rga - 0.5) * 0.10);
+      float side = face > 0.0 ? q.x : 21.9 - q.x;
+      vec4 a = art(vec4(0.0, 512.0, 900.0, 300.0), vec2(face < 0.0 ? (11.42 - q.x) / 0.80 : (q.x - 10.62) / 0.80, (q.y - 1.72) / 0.267)); a *= step(q.x, 12.0) * (0.80 + 0.2 * g2.r);
+      alb = over(alb, a);
+      vec2 pc = (q - vec2(11.12, 0.93)) / 0.98 * vec2(face, 1.0) + 0.5; float rd = length(pc - 0.5);
+      if (q.x < 13.0){ float b = art(vec4(1536.0, 512.0, 512.0, 512.0), pc).a; self = vec3(0.22, 0.95, 0.70) * (b * 0.62 + 0.10 * smoothstep(0.5, 0.42, rd)) * uLit * mix(0.28, 1.05, dark); }
+      thru = alb * vec3(1.2, 0.95, 0.75); gloss = 0.03;
+    } else if (m == 5){ metal = 1.0; gloss = 1.0; tight = 120.0; alb = mix(alb, vec3(0.16, 0.10, 0.045), (1.0 - vO) * 0.7 + 0.25 * texture(uNoise, vL.xy * 1.9 + vL.z).r); }
+    else if (m == 6){ gloss = 0.5; tight = 30.0; }
+    else if (m == 7){ alb *= 0.5 + 0.5 * uTint; self = alb * uTint * (0.35 + uLit * 0.9); gloss = 1.0; tight = 120.0; }
+    else if (m == 8){
+      float k = floor(vU.x); vec2 u = vec2(fract(vU.x), vU.y); gloss = 0.08; if (vU.x > 3.4) k = 4.0;
+      if (k < 1.5) alb = over(alb, art(vec4(912.0, 256.0, 600.0, 410.0), u));
+      else if (k < 3.5) { alb = over(alb, art(vec4(1536.0, 0.0, 512.0, 512.0), vU - vec2(2.0, 0.0))); gloss = 0.9; tight = 200.0; }
+      else { vec4 g = texture(uNoise, vec2(vU.x * 0.16, vU.y * 0.62)), g3 = texture(uNoise, vec2(vU.x * 0.5, vU.y * 2.4)); float ring = smoothstep(0.35, 0.65, fract((g.r * 0.6 + g3.a * 0.4) * 7.0)); alb *= mix(vec3(0.62, 0.52, 0.44), vec3(1.16, 1.12, 1.04), g.r * 0.6 + g3.a * 0.4) * (0.88 + 0.16 * ring) * (1.0 - 0.45 * line(fract(vU.y * 1.27 + 0.2) - 0.5, 0.012)); vec4 a = art(vec4(0.0, 256.0, 900.0, 243.0), vec2(vU.x - 4.0, vU.y)); gold = a.a > 0.0 ? smoothstep(0.40, 0.60, a.g / a.a) * smoothstep(0.75, 0.45, a.b / a.a) * a.a : 0.0; alb = over(alb, a); gloss = 0.6; }
+    } else if (m == 9){                                   // saguaro: pale spines along each rib
+      float r = abs(fract(vU.y) - 0.5) * 2.0; alb *= mix(1.18, 0.42, smoothstep(0.15, 1.0, 1.0 - r));
+      float s = smoothstep(0.80, 0.92, r) * smoothstep(0.30, 0.12, abs(fract(vL.y * 34.0) - 0.5)); alb = mix(alb, vec3(0.78, 0.70, 0.48), s * smoothstep(0.02, 0.006, fwidth(vL.y))); gloss = 0.12;
+    } else if (m == 10) self = alb * mix(0.6, 1.8, dark);
+    else if (m == 11){
+      if (vU.x >= 2.0 && vU.x < 3.5){ vec2 c = abs(vec2(vU.x - 2.0, vU.y) - 0.5); alb = mix(alb, vec3(0.010, 0.010, 0.012), step(max(c.x, c.y), 0.19)); }
+      alb *= 0.86 + 0.25 * texture(uNoise, vU * 1.3).r; thru = alb; gloss = 0.02;
     }
-    if (vT.x >= 0.0 && vT.x <= 1.0 && (mat != 1.0 || (vT.y > 0.001 && vT.y < 0.292))){
-      vec4 a = texture(uPaint, vT.xy); if (a.a > 0.0) alb = mix(alb, a.rgb / a.a, a.a);
-    }
-    if (mat == 2.0){ float g = abs(fract(vL.z / 0.135) - 0.5); alb *= 0.62 + 0.38 * smoothstep(0.5, 0.455, g); gloss = 0.1; }
-    alb = pow(alb, vec3(2.2));
-    if (mat == 5.0) gloss = 1.0;
-    float dark = max(uNight, uGloom * 0.65);
-    vec3 self = vec3(0.0);
-    if (mat == 3.0){ self = alb * mix(0.22, 1.5, dark); gloss = 1.0; }
-    if (mat == 4.0) self = alb * uLit * mix(1.1, 1.6, dark);
-    if (mat == 6.0) self = alb * mix(0.55, 2.6, max(dark, uLit * step(vC.r, 0.6)));
 
     // sun, with a soft shadow
     float nl = dot(n, uSun), sh = 0.0;
     vec3 sp = vS.xyz * 0.5 + 0.5;
-    for (int i = 0; i < 4; i++) sh += texture(uShade, vec3(sp.xy + (vec2(i % 2, i / 2) - 0.5) * 0.0019, sp.z - 0.0016));
+    for (int i = 0; i < 4; i++) sh += texture(uShade, vec3(sp.xy + (vec2(i % 2, i / 2) - 0.5) * 0.0013, sp.z - 0.0012));
     sh *= 0.25;
-    vec3 sun = uSunCol * 0.21 * smoothstep(-0.08, 1.0, nl) * sh;
+    vec3 sun = uSunCol * 0.21 * smoothstep(-0.04, 1.0, nl) * sh;
     // sky from above, sea from below, and a lift on the side facing you
     vec3 up = textureLod(uEnv, vec2(0.0, 0.85), 6.0).rgb, around = textureLod(uEnv, dirUV(normalize(vec3(n.x, max(n.y, 0.0) + 0.12, n.z))), 5.5).rgb;
-    vec3 water = up * vec3(0.18, 0.50, 0.52);
-    vec3 amb = mix(water, mix(around, up, 0.45) * 1.55, smoothstep(-0.9, 0.35, n.y));
-    amb += (up * vec3(1.35, 1.0, 0.78) + dot(uSunCol, vec3(0.012))) * (0.35 + 0.65 * max(dot(n, V), 0.0)) * (1.35 + (1.5 + 1.6 * uGloom) * uNight);
-    float hem = mix(0.62, 1.0, smoothstep(0.0, 0.5, vL.y));
-    vec3 c = alb * (sun + amb * hem);
-    // the lamp's own light
-    vec3 L = uLamp - vW; float d2 = dot(L, L);
-    c += alb * uLampCol * max(dot(n, L / sqrt(d2)) * 0.75 + 0.25, 0.0) * 0.085 / (0.12 + d2);
-    // varnish
-    vec3 r = reflect(-V, n);
+    vec3 amb = mix(up * vec3(0.18, 0.50, 0.52), mix(around, up, 0.45) * 1.55, smoothstep(-0.9, 0.35, n.y));
+    amb += (up * vec3(1.35, 1.0, 0.78) + dot(uSunCol, vec3(0.012))) * (0.35 + 0.65 * max(dot(n, V), 0.0)) * (1.25 + (1.5 + 1.6 * uGloom) * uNight);
+    float ao = mix(vO, 1.0, 0.10); amb *= ao * mix(vec3(1.0), vec3(1.10, 0.96, 0.84), 1.0 - ao);     // light that reaches a corner has bounced off timber
+    vec3 c = alb * (sun + amb);
+    c += thru * uSunCol * 0.135 * smoothstep(0.0, 0.8, max(dot(-n, uSun), 0.0) + 0.12) * mix(0.75, 1.0, sh);
+    // lamps
+    vec3 L = uLamp - vW; float d2 = dot(L, L); c += alb * uLampCol * max(dot(n, L / sqrt(d2)) * 0.7 + 0.3, 0.0) * 0.05 / (0.06 + d2) * ao;
+    L = uWarm - vW; d2 = dot(L, L); c += alb * uWarmCol * max(dot(n, L / sqrt(d2)) * 0.75 + 0.25, 0.0) * 0.62 / (0.30 + d2) * (0.35 + 0.65 * ao);
+    // varnish, paint and brass
+    vec3 r = reflect(-V, n); metal = max(metal, gold); gloss = max(gloss, gold);
     float F = 0.035 + 0.55 * pow(1.0 - max(dot(n, V), 0.0), 4.0);
-    vec3 env = textureLod(uEnv, dirUV(normalize(vec3(r.x, abs(r.y) + 0.02, r.z))), mat == 5.0 ? 2.5 : 4.0).rgb * (r.y < 0.0 ? vec3(0.45, 0.6, 0.62) : vec3(1.0));
-    if (mat == 5.0) c = c * 0.35 + alb * env * 1.5; else c = mix(c, env, F * gloss);
-    c += uSunCol * pow(max(dot(r, uSun), 0.0), mat == 5.0 ? 90.0 : 40.0) * sh * 0.10 * gloss;
+    vec3 env = textureLod(uEnv, dirUV(normalize(vec3(r.x, abs(r.y) + 0.02, r.z))), mix(4.2, 2.6, metal)).rgb * (r.y < 0.0 ? vec3(0.45, 0.6, 0.62) : vec3(1.0)) * mix(ao, 1.0, 0.2);
+    c = mix(mix(c, env, F * gloss), c * 0.55 + alb * (env * 1.5 + up * 0.6), metal * 0.8);
+    c += mix(vec3(1.0), alb * 2.0, metal) * uSunCol * pow(max(dot(r, uSun), 0.0), tight) * sh * 0.11 * gloss;
+    c += mix(vec3(1.0), alb * 2.0, metal) * uWarmCol * pow(max(dot(r, normalize(uWarm - vW)), 0.0), 24.0) * 0.30 * gloss / (0.4 + d2);
     c += self;
-    c *= 1.0 + uHot * 0.35; c += alb * uHot * up * 0.35;
+    c *= 1.0 + uHot * 0.30; c += alb * uHot * up * 0.35;
     if (uFlip > -90.0){ o = vec4(c, 1.0); return; }
 
     vec3 v = vW - uCam; float t = length(v);
     if (lens(ray()) < 0.0){
       float dp = max(-vW.y, 0.0);
-      c = (c * 0.8 + alb * vec3(0.10, 0.34, 0.36) * (0.55 + 0.45 * n.y + 0.5 * max(dot(n, V), 0.0))) * exp(-ABSORB * (t * 0.7 + dp)) + volumeColor(v / t, max(-uCam.y, 0.0)) * (1.0 - exp(-t * 0.075));
+      c = (c * 0.8 + alb * vec3(0.42, 0.40, 0.38) * (0.55 + 0.45 * n.y + 0.5 * max(dot(n, V), 0.0)) * ao) * exp(-ABSORB * (t * 0.35 + dp * 0.6)) + volumeColor(v / t, max(-uCam.y, 0.0)) * (1.0 - exp(-t * 0.075));
     }
     o = vec4(finish(c), 1.0);
   }`;
@@ -567,13 +639,12 @@
   precision highp float;
   in vec3 p;
   layout(location = 1) in vec4 aG;
-  uniform mat4 uPose;
   uniform vec3 uCam, uFwd, uRight, uUp;
   uniform vec2 uRes;
   uniform float uTime;
   out vec3 vG;
   void main(){
-    vec3 v = (uPose * vec4(p, 1.0)).xyz - uCam, e = vec3(dot(v, uRight), dot(v, uUp), dot(v, uFwd));
+    vec3 v = p - uCam, e = vec3(dot(v, uRight), dot(v, uUp), dot(v, uFwd));
     gl_Position = vec4(e.x * ${(2 * FOCAL).toFixed(3)} * uRes.y / uRes.x, e.y * ${(2 * FOCAL).toFixed(3)}, 0.0, max(e.z, 0.01));
     gl_PointSize = aG.x * ${FOCAL} * uRes.y / max(e.z, 0.3);
     vG = aG.yzw * (0.93 + 0.07 * sin(uTime * 2.3 + p.x * 7.0));
@@ -632,7 +703,18 @@
   out vec4 o;
   uniform vec2 uLook, uMouse;
   uniform sampler2D uShaft;
-  uniform float uSolid;
+  uniform float uSolid, uFloor;
+  // the bed: ribbed sand, with the light of the surface still moving over it
+  vec3 bed(vec3 p, float t){
+    vec2 q = p.xz; vec4 n = texture(uNoise, q * 0.045); float w = q.x * 2.1 + q.y * 0.9 + n.r * 5.0, e = clamp(t * 0.055, 0.0, 1.0);
+    float rib = sin(w) * 0.5 + sin(w * 2.0 + 1.0) * 0.18, lee = cos(w);
+    vec3 c = mix(vec3(0.30, 0.25, 0.17), vec3(0.42, 0.36, 0.25), n.a) * (1.0 + (rib * 0.16 + lee * 0.20) * (1.0 - e));
+    c *= 0.80 + 0.35 * texture(uNoise, q * 0.9).r;
+    vec2 g = q * 2.2, id = floor(g), f = fract(g) - 0.5; float r = hash12(id + 4.0);       // pebbles and shell
+    if (r > 0.86) c = mix(c, mix(vec3(0.55, 0.52, 0.45), vec3(0.13, 0.12, 0.11), step(0.94, r)), smoothstep(0.10 + 0.2 * (r - 0.86), 0.04, length(f - (vec2(hash12(id + 1.3), r) - 0.5) * 0.5)) * (1.0 - e));
+    float k = textureLod(uD, vec3(q * 0.42 / TILE.y, 2), 1.0 + t * 0.1).a;
+    return c * vec3(0.24, 0.80, 0.80) * (0.62 + 1.5 * max(k - 0.9, 0.0));
+  }
   void main(){
     vec3 r = ray(), rd = normalize(r);
     float side = lens(r), dark = 0.0;
@@ -644,10 +726,10 @@
     }
     if (side < 0.0){
       float d0 = max(-uCam.y, 0.0);
-      if (d0 < 70.0){
+      if (d0 < 34.0){
         vec2 q = gl_FragCoord.xy / uRes, e = 3.0 / uRes;
         float k = texture(uShaft, q + e).r + texture(uShaft, q - e).r + texture(uShaft, q + vec2(e.x, -e.y)).r + texture(uShaft, q + vec2(-e.x, e.y)).r;
-        add += vec3(0.16, 0.44, 0.44) * k * 0.36 * smoothstep(70.0, 45.0, d0) * (0.35 + 0.65 * smoothstep(1.0, 9.0, d0));
+        add += vec3(0.16, 0.44, 0.44) * k * 0.36 * smoothstep(34.0, 20.0, d0) * (0.35 + 0.65 * smoothstep(1.0, 9.0, d0));
       }
       vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
       float snow = 0.0;
@@ -662,16 +744,18 @@
         }
       }
       add += vec3(0.65, 0.8, 0.85) * snow * (0.34 * exp(-d0 * 0.012) + 0.10);
-      if (d0 > 120.0){
+      if (d0 > 18.0){
         vec2 g = uv * 26.0 + vec2(0.0, uCam.y * 1.3) + uTime * vec2(0.05, 0.11);
         vec2 id = floor(g), f = fract(g) - 0.5;
         float rn = hash12(id * 1.37 + 9.0), fk = 0.5 + 0.5 * sin(uTime * (1.0 + rn * 3.0) + rn * 40.0);
         float near = exp(-length(uv - vec2(uMouse.x * uRes.x / uRes.y, uMouse.y) * 0.5) * 3.2);
         float sp = (smoothstep(0.06, 0.0, length(f)) + 0.25 * smoothstep(0.3, 0.0, length(f))) * step(0.93 - near * 0.25, rn) * fk;
-        add += vec3(0.25, 0.85, 1.0) * sp * smoothstep(120.0, 400.0, d0) * (0.22 + near);
+        add += vec3(0.25, 0.85, 1.0) * sp * smoothstep(18.0, 34.0, d0) * (0.16 + near);
       }
     }
-    o = uSolid > 0.5 ? vec4(finish(volumeColor(rd, max(-uCam.y, 0.0))) + add, 1.0) : vec4(add, dark);
+    vec3 sea = volumeColor(rd, max(-uCam.y, 0.0));
+    if (uSolid > 0.5 && rd.y < -0.004){ float t = (uCam.y + uFloor) / -rd.y; if (t < 60.0) sea = mix(sea, bed(uCam + rd * t, t), exp(-t * 0.115)); }
+    o = uSolid > 0.5 ? vec4(finish(sea) + add, 1.0) : vec4(add, dark);
   }`;
 
   // ---------------------------------------------------------------- the sea state
@@ -773,7 +857,7 @@
       sunCol = sunColor(sun).map((c, i) => (c + ([0.42, 0.52, 0.74][i] - c) * night) * (1 - 0.94 * gloom));
     }
 
-    const state = { cam: [0, 1.6, 0], look: [0, -0.06], mouse: [0, 0], exposure: 0.62, sun: 0.055, amp: 1, night: 0, gloom: 0, rain: 0, boat: null };
+    const state = { cam: [0, 1.6, 0], look: [0, -0.06], mouse: [0, 0], exposure: 0.62, sun: 0.055, amp: 1, night: 0, gloom: 0, rain: 0, boat: null, floor: 36.6 };
     placeSun();
     // Resolution follows the frame budget. 1 is the full sharpness of the screen.
     const cap = small ? 1.6e6 : 4.2e6;
@@ -788,7 +872,7 @@
       if (!ok) throw new Error('no float render targets');
       gl.getExtension('EXT_float_blend');
       const src = { spec: [QUAD, SPECTRUM], fft: [QUAD, FFT], res: [QUAD, RESOLVE], rip: [QUAD, RIPPLE], noise: [QUAD, NOISE], air: [QUAD, AIR], env: [QUAD, ENV], back: [QUAD, BACK], sea: [SEA_V, SEA_F], shaft: [QUAD, SHAFT], haze: [QUAD, HAZE] };
-      if (opts.boat) Object.assign(src, { boat: [BOAT_V, BOAT_F], cast: [BOAT_V, EMPTY], cover: [SEA_V, EMPTY], layer: [QUAD, LAYER], glow: [GLOW_V, GLOW_F], rain: [QUAD, RAIN] });
+      if (opts.boat) Object.assign(src, { boat: [BOAT_V, BOAT_F], cast: [BOAT_V, EMPTY], cover: [SEA_V, COVER], layer: [QUAD, LAYER], glow: [GLOW_V, GLOW_F], rain: [QUAD, RAIN] });
       const P = {};
       for (const k in src) P[k] = program(gl, src[k][0], src[k][1]);   // start them all, then wait, so they compile side by side
       pending = { P, par: gl.getExtension('KHR_parallel_shader_compile') };
@@ -859,15 +943,16 @@
       return true;
     }
 
-    const SHADE = 1024;
+    const SHADE = 1536;
     function loadBoat(tex, flat, fbo) {
       const { verts, index, parts } = opts.boat, vb = gl.createVertexArray();
       gl.bindVertexArray(vb);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
-      for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 48, i * 12); }
+      // place, normal, colour, metres along and across the material, corner shade, material
+      [[3, gl.UNSIGNED_SHORT, true, 0], [3, gl.BYTE, true, 8], [3, gl.UNSIGNED_BYTE, true, 12], [2, gl.FLOAT, false, 16], [1, gl.UNSIGNED_SHORT, true, 6], [1, gl.UNSIGNED_BYTE, false, 11]].forEach(([n, type, unit, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, unit, 24, at); });
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
-      const vg = gl.createVertexArray(), glows = opts.boat.glows;
-      gl.bindVertexArray(vg); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, glows, gl.STATIC_DRAW);
+      const vg = gl.createVertexArray(), glowBuf = gl.createBuffer();
+      gl.bindVertexArray(vg); gl.bindBuffer(gl.ARRAY_BUFFER, glowBuf); gl.bufferData(gl.ARRAY_BUFFER, 28 * 16, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
       const paint = tex(gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), art = opts.paint;
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -880,7 +965,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
       const shadeF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, shadeF);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shade, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
-      R.boat = { vb, vg, glows: glows.length / 7, parts, paint, shade, shadeF, blank: flat(1, 1, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), sized: null };
+      R.boat = { vb, vg, glowBuf, parts, paint, shade, shadeF, blank: flat(1, 1, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), sized: null };
     }
 
     // Layers the size of the screen: one with four samples per pixel for clean edges, one for the reflection.
@@ -907,26 +992,28 @@
       if (kind === 'boat') {
         common(P, cam, b, t, W, H);
         bind(u, 'uPaint', 8, B.paint); bind(u, 'uShade', 9, B.shade);
-        gl.uniform3fv(u.uLamp, S.lampAt); gl.uniform3fv(u.uLampCol, S.lampCol); gl.uniform1f(u.uLit, S.lit);
+        gl.uniform3fv(u.uLamp, S.lampAt); gl.uniform3fv(u.uLampCol, S.lampCol); gl.uniform1f(u.uLit, S.lit); gl.uniform3fv(u.uWarm, S.warmAt); gl.uniform3fv(u.uWarmCol, S.warmCol);
       } else gl.useProgram(P.p);
       const eye = cam.slice();
       if (u.uEye) gl.uniform3fv(u.uEye, eye);
       if (u.uFlip) gl.uniform1f(u.uFlip, flip === undefined ? -99 : flip);
       if (u.uTime) gl.uniform1f(u.uTime, t % 600);
+      gl.uniform3fv(u.uLow, opts.boat.low); gl.uniform3fv(u.uHigh, opts.boat.high); gl.uniform1f(u.uWind, S.wind);
       gl.uniform1f(u.uCast, kind === 'cast' ? 1 : 0);
       gl.uniformMatrix4fv(u.uPose, false, S.pose); gl.uniformMatrix4fv(u.uShadeM, false, S.shadeM);
       gl.bindVertexArray(B.vb);
       for (const d of S.draws) {
+        if (d.fine && (flip !== undefined)) continue;                 // too small to tell in the water
         const p = B.parts[d.part];
-        gl.uniformMatrix4fv(u.uPart, false, d.m); if (u.uHot) gl.uniform1f(u.uHot, d.hot || 0);
+        gl.uniformMatrix4fv(u.uPart, false, d.m); if (u.uHot) gl.uniform1f(u.uHot, d.hot || 0); if (u.uTint) gl.uniform3fv(u.uTint, d.tint);
         gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, p.start * 4);
       }
     }
 
     // the light's view of the boat, straight along the sun
     function shadeMatrix(at) {
-      const f = sun.map(x => -x), r0 = [f[2], 0, -f[0]], l = Math.hypot(...r0), r = r0.map(x => x / l), up = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], k = 1 / 3.7, kz = 1 / 6;
-      const o = [at[0] + 0.1, at[1] + 1.5, at[2]], row = (v, s) => [v[0] * s, v[1] * s, v[2] * s, -(v[0] * o[0] + v[1] * o[1] + v[2] * o[2]) * s], A = row(r, k), Bb = row(up, k), Cc = row(f, kz);
+      const f = sun.map(x => -x), r0 = [f[2], 0, -f[0]], l = Math.hypot(...r0), r = r0.map(x => x / l), up = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], k = 1 / 3.75, kz = 1 / 7;
+      const o = [at[0] + 0.35, at[1] + 2.15, at[2]], row = (v, s) => [v[0] * s, v[1] * s, v[2] * s, -(v[0] * o[0] + v[1] * o[1] + v[2] * o[2]) * s], A = row(r, k), Bb = row(up, k), Cc = row(f, kz);
       return [A[0], Bb[0], Cc[0], 0, A[1], Bb[1], Cc[1], 0, A[2], Bb[2], Cc[2], 0, A[3], Bb[3], Cc[3], 1];
     }
 
@@ -1001,7 +1088,7 @@
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cw = canvas.clientWidth || window.innerWidth, ch = canvas.clientHeight || window.innerHeight;
-      const s = dpr * Math.min(1, Math.sqrt(cap / (cw * ch * dpr * dpr))) * q.scale * (state.cam[1] < -60 ? 0.6 : 1);     // nothing sharp down there
+      const s = dpr * Math.min(1, Math.sqrt(cap / (cw * ch * dpr * dpr))) * q.scale * (state.cam[1] < -16 ? 0.62 : 1);     // nothing sharp down there
       const nw = Math.max(2, Math.round(cw * s)), nh = Math.max(2, Math.round(ch * s));
       if (nw !== w || nh !== h) {
         w = canvas.width = nw; h = canvas.height = nh;
@@ -1046,7 +1133,7 @@
       // float on the swell while above it
       const ride = Math.min(1, Math.max(0, (cam[1] - 0.1) / 0.9));
       if (!state.boat) cam[1] += sea.swellAt(cam[0], cam[2], t % LOOP) * 0.55 * ride * state.amp;
-      const seen = cam[1] > -45;            // can the surface be seen at all?
+      const seen = cam[1] > -16;            // can the surface be seen at all?
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
       gl.bindVertexArray(R.vq);
       if (R.envAge > 1 && [state.sun, state.night, state.gloom].join() !== sunAt) { placeSun(); gl.useProgram(R.P.air.p); gl.uniform3fv(R.P.air.u.uSun, sun); tri(R.airF, 256, 128); R.envAge = 1e9; }
@@ -1055,7 +1142,7 @@
         if (R.envAge++ > 10) { common(R.P.env, cam, b, t); tri(R.envF, 512, 128); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(R.T2, R.env); gl.generateMipmap(R.T2); R.envAge = 0; }
         if (cam[1] < 1.4) { const S = R.shaft; common(R.P.shaft, cam, b, t, S.w, S.h); tri(S.f, S.w, S.h); }
       }
-      const boat = R.boat && state.boat && cam[1] > -30 ? state.boat : null, over = cam[1] > -1.4;
+      const boat = R.boat && state.boat && seen ? state.boat : null, over = cam[1] > -1.4;
       gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       if (boat) {
         boatLayers();
@@ -1091,9 +1178,9 @@
           gl.uniform2f(u.uApex, cam[0] - Math.sin(state.look[0]) * back, cam[2] - Math.cos(state.look[0]) * back);
           gl.uniform4f(u.uFan, state.look[0], half, r0, ln);
           gl.uniform1f(u.uStep, Math.max(ln / NR, 2 * half / NA) * 0.7);
+          if (u.uHull) gl.uniform4f(u.uHull, boat ? boat.at[0] : 0, boat ? boat.at[2] : 0, 0, boat ? 1 : 0);
           if (u.uMirror) {
             bind(u, 'uMirror', 7, boat ? R.boat.mir : R.env);
-            gl.uniform4f(u.uHull, boat ? boat.at[0] : 0, boat ? boat.at[2] : 0, 0, boat ? 1 : 0);
             gl.uniform3fv(u.uLamp, boat ? boat.lampAt : [0, 0, 0]); gl.uniform3fv(u.uLampCol, boat ? boat.lampCol : [0, 0, 0]);
           }
           gl.bindVertexArray(R.vm); gl.drawElements(gl.TRIANGLES, reach ? Math.min(NR, Math.ceil(NR * Math.log((reach + back) / r0) / ln)) * NA * 6 : R.count, gl.UNSIGNED_INT, 0);
@@ -1105,7 +1192,7 @@
       if (boat) {
         // the water once more, only as something that can hide the boat
         const B = R.boat, box = [w, h, 0, 0];
-        for (const x of [-3.9, 3.6]) for (const y of [-0.9, 4.6]) for (const z of [-1.4, 1.4]) {
+        for (const x of [-3.0, 3.9]) for (const y of [-1.2, 5.6]) for (const z of [-1.5, 1.7]) {
           const v = [boat.at[0] + x - cam[0], boat.at[1] + y - cam[1], z - cam[2]], on = a => v[0] * a[0] + v[1] * a[1] + v[2] * a[2], d = on(b.f);
           if (d < 0.4) { box[0] = box[1] = 0; box[2] = w; box[3] = h; break; }
           const sx = w / 2 + on(b.r) / d * FOCAL * h, sy = h / 2 + on(b.u) / d * FOCAL * h;
@@ -1127,15 +1214,15 @@
         const dim = Math.max(state.night, state.gloom * 0.6);
         if (dim > 0.02) {
           const u = common(R.P.glow, cam, b, t);
-          gl.uniformMatrix4fv(u.uPose, false, boat.pose); gl.uniform1f(u.uGlow, 0.42 * dim * boat.lit);
-          gl.bindVertexArray(B.vg); gl.drawArrays(gl.POINTS, 0, B.glows); gl.bindVertexArray(R.vq);
+          gl.uniform1f(u.uGlow, 0.42 * dim * boat.lit);
+          gl.bindVertexArray(B.vg); gl.bindBuffer(gl.ARRAY_BUFFER, B.glowBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(boat.glows)); gl.drawArrays(gl.POINTS, 0, boat.glows.length / 7); gl.bindVertexArray(R.vq);
         }
         if (state.rain > 0.01 && over) { const u = common(R.P.rain, cam, b, t); gl.uniform1f(u.uRain, state.rain); gl.drawArrays(gl.TRIANGLES, 0, 3); }
         gl.disable(gl.BLEND);
       }
       if (cam[1] < 1.4) {
         gl.disable(gl.DEPTH_TEST); if (seen) gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        const u = common(R.P.haze, cam, b, t); bind(u, 'uShaft', 6, R.shaft.t); gl.uniform1f(u.uSolid, seen ? 0 : 1); gl.uniform2fv(u.uLook, state.look); gl.uniform2fv(u.uMouse, state.mouse);
+        const u = common(R.P.haze, cam, b, t); bind(u, 'uShaft', 6, R.shaft.t); gl.uniform1f(u.uSolid, seen ? 0 : 1); gl.uniform1f(u.uFloor, state.floor); gl.uniform2fv(u.uLook, state.look); gl.uniform2fv(u.uMouse, state.mouse);
         gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
       }
     }
@@ -1146,7 +1233,7 @@
       if (pending) try { if (!finish()) return false; } catch (e) { console.warn('[ocean]', e); pending = null; api.failed = true; }
       if (!R) return false;
       const now = performance.now(), gap = now - last;
-      const resting = state.cam[1] < -60 && seenY !== null && Math.abs(state.cam[1] - seenY) < 0.02;
+      const resting = state.cam[1] < -16 && seenY !== null && Math.abs(state.cam[1] - seenY) < 0.02;
       if (!force && gap < (resting ? 30 : 10.5)) { skipped = true; return true; }
       if (!resting) adapt(skipped ? Math.min(gap, 16) : gap);
       last = now; seenY = state.cam[1]; skipped = false;

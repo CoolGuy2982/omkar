@@ -82,15 +82,16 @@
     return on;
   }
 
-  // two low notes from the funnel. Pressing it is asking for sound, so it plays by itself.
-  function horn() {
+  // One stroke of the ship's bell: a few partials a real bell has, the high ones dying first.
+  // Pressing it is asking for sound, so it plays by itself.
+  function bell() {
     if (!ctx && !build()) return;
     ctx.resume();
-    const t = ctx.currentTime + 0.02, out = ctx.createGain(), soft = ctx.createBiquadFilter();
-    soft.type = 'lowpass'; soft.frequency.value = 620; soft.connect(out).connect(ctx.destination);
-    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.16, t + 0.07); out.gain.setValueAtTime(0.16, t + 0.75); out.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
-    for (const f of [146.8, 185, 147.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.96, t); o.frequency.linearRampToValueAtTime(f, t + 0.12); o.connect(soft); o.start(t); o.stop(t + 1.35); }
+    const t = ctx.currentTime + 0.01, out = ctx.createGain(); out.gain.value = 0.17; out.connect(ctx.destination);
+    for (const [f, a, d] of [[523, 0.42, 3.4], [1046, 1, 2.8], [1255, 0.62, 2.1], [1568, 0.5, 1.6], [2093, 0.55, 1.2], [2794, 0.32, 0.7], [3951, 0.22, 0.35], [5560, 0.14, 0.14]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.0015); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * 0.4, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0004, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.05);
+    }
   }
 
-  window.OceanSound = { horn, toggle, setDepth, get on() { return on; } };
+  window.OceanSound = { bell, toggle, setDepth, get on() { return on; } };
 })();

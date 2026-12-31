@@ -7,45 +7,40 @@
   'use strict';
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const top = document.querySelector('#top'), canvas = document.querySelector('#ocean'), deck = document.querySelector('#deck');
-  const mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t), hold = (v, a, b) => Math.min(b, Math.max(a, v));
+  const top = document.querySelector('#top'), canvas = document.querySelector('#ocean'), deck = document.querySelector('#deck'), ear = document.querySelector('#sound');
+  const mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t), hold = (v, a, b) => Math.min(b, Math.max(a, v)), ramp = (a, b, v) => smooth(hold((v - a) / (b - a), 0, 1));
 
-  // what each thing is called, and where it leads
+  // What each thing is, and where it leads. The signal is the Weather Bureau's own: one red
+  // pennant for a small craft advisory, a red square with a black heart for a storm.
   const THINGS = {
-    cradle: ['Physics research', '#research', 'talk'],
-    needle: ['Change the sea', () => set('sea', SEAS[(SEAS.indexOf(picked.sea) + 1) % 3])],
-    scorpion: ['Robot scorpion', '#before', 'scorpion'],
-    funnel: ['Sound the horn', () => window.OceanSound && OceanSound.horn()],
-    board: ['CalcGPT', '#calcgpt', 'board'],
-    lamp: ['Prism', '#prism', 'lamp'],
-    cactus: ['Saguaro', '#saguaro', 'watch'],
-    anchor: ['Everything', '#all'],
+    signal: [() => ['Fair weather', 'Small craft advisory', 'Storm warning'][sky.sea], () => { sky.sea = (sky.sea + 1) % 3; if (rig) rig.weather = sky.sea; }],
+    scorpion: [() => 'Robot scorpion', '#before', 'scorpion'],
+    lead: [() => 'Everything', '#all'],
+    lamp: [() => 'Prism', '#prism', 'lamp'],
+    compass: [() => 'Physics research', '#research', 'talk'],
+    slate: [() => 'CalcGPT', '#calcgpt', 'board'],
+    cactus: [() => 'Saguaro', '#saguaro', 'watch'],
+    bell: [() => watch().name, () => { const n = watch().n; for (let i = 0; i < n; i++) setTimeout(() => { rig.ring(); wake(); if (window.OceanSound) OceanSound.bell(); }, Math.floor(i / 2) * 1500 + (i % 2) * 420); }],
   };
-  const SEA = { calm: { amp: 0.34, gloom: 0, rain: 0, bright: 1 }, choppy: { amp: 1.1, gloom: 0.12, rain: 0, bright: 1.05 }, stormy: { amp: 2, gloom: 0.92, rain: 1, bright: 1.75 } };
-  const SKY = { afternoon: { sun: 0.5, exposure: 0.58, night: 0 }, sunset: { sun: 0.055, exposure: 0.62, night: 0 }, night: { sun: 0.14, exposure: 1.75, night: 1 } };
-  const SEAS = Object.keys(SEA);
+  const SEA = [{ amp: 0.34, gloom: 0, rain: 0, bright: 1 }, { amp: 1.1, gloom: 0.12, rain: 0, bright: 1.05 }, { amp: 2, gloom: 0.92, rain: 1, bright: 1.75 }];
 
-  // It opens at the time of day it is where you are.
-  const hour = new Date().getHours();
-  const picked = { sea: 'calm', sky: hour >= 8 && hour < 16 ? 'afternoon' : hour >= 20 || hour < 5 ? 'night' : 'sunset' };
-  const goal = { ...SEA.calm, ...SKY[picked.sky] }, now = { ...goal };
+  // Ship's bells: one for every half hour of a four hour watch, struck in pairs.
+  function watch() {
+    const d = new Date(), n = Math.floor(((d.getHours() % 4) * 60 + d.getMinutes()) / 30) || 8;
+    return { n, name: ['One bell', 'Two bells', 'Three bells', 'Four bells', 'Five bells', 'Six bells', 'Seven bells', 'Eight bells'][n - 1] };
+  }
 
-  let sea = null, rig = null, id = 0, last = 0, clock = 18, W = 1, H = 1, bottom = 1, touring = 0;
-  let drag = null, path = [], going = 0;
+  // The height of the sun in radians, starting where it is for you now. Below zero the moon has it.
+  const hour = new Date().getHours() + new Date().getMinutes() / 60, sky = { sea: 0, up: 0 };
+  sky.up = hour > 6 && hour < 18.5 ? 0.02 + 0.25 * Math.sin(Math.PI * (hour - 6) / 12.5) : -0.05 - 0.24 * Math.sin(Math.PI * ((hour + 5.5) % 24) / 11.5);
+  const light = up => { const night = ramp(0.02, -0.10, up); return { sun: up > 0 ? Math.max(0.022, up) : 0.022 + Math.max(0, -up - 0.04) * 0.75, night, exposure: mix(0.60, 1.75, night) }; };
+  const now = { ...SEA[0], up: sky.up };
+
+  let sea = null, rig = null, id = 0, last = 0, clock = 18, W = 1, H = 1;
+  let drag = null, path = [], going = 0, orb = null;
   const cam = { y: null, pitch: 0, dist: 9 }, orbit = { a: 0, v: 0 }, mouse = { x: 0, y: 0, sx: 0, sy: 0 }, ride = { y: 0 };
 
-  // ---- the words that set the weather
-  const words = kind => [...top.querySelectorAll(`[data-${kind}]`)];
-  function set(kind, pick) {
-    picked[kind] = pick;
-    Object.assign(goal, (kind === 'sea' ? SEA : SKY)[pick]);
-    words(kind).forEach(n => mark(n, n.dataset[kind] === pick));
-    if (rig) rig.weather = SEAS.indexOf(picked.sea);
-    wake();
-  }
-  const mark = (n, on) => { n.classList.toggle('on', on); n.classList.toggle('full', on); n.setAttribute('aria-pressed', on); };
-  for (const kind of ['sea', 'sky']) { words(kind).forEach(n => wordButton(n, () => set(kind, n.dataset[kind]))); set(kind, picked[kind]); }
-  words('sound').forEach(n => { wordButton(n, () => mark(n, !!(window.OceanSound && OceanSound.toggle(Math.max(0, -cam.y))))); mark(n, false); });
+  ear.addEventListener('click', () => ear.setAttribute('aria-pressed', !!(window.OceanSound && OceanSound.toggle(Math.max(0, -cam.y)))));
 
   // ---- moving down the page
   function dive(to, word) {
@@ -54,7 +49,7 @@
     const land = () => { if (word) playWord(word); };
     cancelAnimationFrame(going);
     if (still) { scrollTo(0, y1); land(); return; }
-    const time = hold(900 + Math.abs(y1 - y0) * 0.22, 1200, 2600), t0 = performance.now();
+    const time = hold(1500 + Math.abs(y1 - y0) * 0.26, 1600, 3600), t0 = performance.now();
     const step = t => { const k = hold((t - t0) / time, 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; scrollTo(0, mix(y0, y1, e)); if (k < 1) going = requestAnimationFrame(step); else land(); };
     going = requestAnimationFrame(step);
   }
@@ -64,61 +59,68 @@
   // ---- the things
   const buttons = {};
   function press(k) {
-    stopTour();
     rig.press(k); wake();
     const [, go, word] = THINGS[k];
-    if (typeof go === 'function') go(); else setTimeout(() => dive(go, word), still ? 0 : 420);
+    if (typeof go === 'function') { go(); name(k); } else setTimeout(() => dive(go, word), still ? 0 : 420);
   }
+  const name = k => { const t = THINGS[k][0](), s = buttons[k].firstChild; if (s.textContent !== t) s.textContent = t; };
   function addThings() {
+    orb = document.createElement('button'); orb.type = 'button'; orb.id = 'orb'; orb.setAttribute('role', 'slider'); orb.setAttribute('aria-label', 'Time of day'); orb.setAttribute('aria-valuemin', -100); orb.setAttribute('aria-valuemax', 100); deck.append(orb);
+    orb.addEventListener('pointerdown', e => { if (e.button) return; e.stopPropagation(); e.preventDefault(); orb.focus({ preventScroll: true }); orb.setPointerCapture(e.pointerId); orb.held = now.up >= 0 ? 1 : -1; });
+    orb.addEventListener('pointermove', e => { if (orb.held) { lift(orb.held * elevation(e.clientY)); wake(); } });
+    for (const k of ['pointerup', 'pointercancel']) orb.addEventListener(k, () => { orb.held = 0; });
+    orb.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); lift(sky.up + d * 0.04); wake(); } });
+    lift(sky.up);
     for (const k in THINGS) {
-      const b = document.createElement('button'), s = document.createElement('span');
-      b.type = 'button'; b.className = 'thing'; s.textContent = THINGS[k][0]; b.append(s); deck.append(b); buttons[k] = b;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'thing'; b.append(document.createElement('span')); deck.append(b); buttons[k] = b; name(k);
       b.addEventListener('click', () => { if (!drag || !drag.moved) press(k); });
-      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { stopTour(); show(k); } });
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(k); });
       b.addEventListener('pointerleave', () => { if (rig.point === k) show(null); });
-      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) { stopTour(); show(k); } });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(k); });
       b.addEventListener('blur', () => { if (rig.point === k) show(null); });
     }
   }
-  function show(k) { rig.point = k; for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
+  function show(k) { rig.point = k; if (k) name(k); for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
 
-  // Once, each thing says its name, so it's clear that they can be pressed.
-  function tour() {
-    if (still) return;
-    const keys = Object.keys(THINGS); let i = 0;
-    const next = () => { if (scrollY > H * 0.2) return stopTour(); if (i === keys.length) { show(null); touring = 0; return; } show(keys[i++]); touring = setTimeout(next, 620); };
-    touring = setTimeout(next, 1500);
+  // Take hold of the sun and pull it through the horizon, and the moon comes up.
+  const elevation = y => sea.state.look[1] + Math.atan((canvas.clientHeight / 2 - y) / (sea.focal * canvas.clientHeight));
+  function lift(up) {
+    sky.up = hold(up, -0.34, 0.28); if (orb.held) now.up = mix(now.up, sky.up, 0.6);
+    orb.setAttribute('aria-valuenow', Math.round(sky.up * 250)); orb.setAttribute('aria-valuetext', sky.up > 0.2 ? 'Midday' : sky.up > 0.1 ? 'Afternoon' : sky.up > -0.02 ? 'Sunset' : 'Night');
   }
-  function stopTour() { if (touring) { clearTimeout(touring); touring = 0; show(null); } }
 
   // ---- turn the boat by dragging, touch the water by moving
   const point = e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2; };
-  top.addEventListener('pointerdown', e => { if (e.button || e.target.closest('a, #weather')) return; point(e); drag = { x: e.clientX, a: orbit.a, moved: false, id: e.pointerId, water: !e.target.closest('.thing') }; });
+  top.addEventListener('pointerdown', e => { if (e.button || e.target.closest('nav')) return; point(e); drag = { x: e.clientX, a: orbit.a, moved: false, id: e.pointerId, water: !e.target.closest('.thing') }; });
   addEventListener('pointermove', e => {
     point(e);
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x;
-    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; stopTour(); show(null); top.classList.add('held'); }
+    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; show(null); top.classList.add('held'); }
     if (drag.moved) { const a = drag.a + dx / Math.max(500, innerWidth) * 4.2; orbit.v = (a - orbit.a) * 30; orbit.a = a; wake(); }
   }, { passive: true });
   const up = e => { if (!drag || e.pointerId !== drag.id) return; if (!drag.moved && drag.water && e.type === 'pointerup' && sea) { sea.state.drop = true; wake(); } top.classList.remove('held'); const d = drag; setTimeout(() => { if (drag === d) drag = null; }); d.id = null; };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
 
   // ---- the camera
+  const FATHOM = 1.8288, BED = 20 * FATHOM;
   function measure() {
     W = innerWidth; H = top.offsetHeight;
-    const first = document.querySelector('#prism').getBoundingClientRect().top + scrollY;
-    bottom = Math.max(first + H, document.documentElement.scrollHeight - innerHeight);
-    const asp = W / canvas.clientHeight, far = Math.max(9.3, 3.45 * 2 * sea.focal / asp), high = 1.7 + far * 0.105;
-    // where the page is, then distance, height, and pitch, or null to keep the boat in view
-    path = [
-      [0, far, high, null], [H * 0.42, mix(far, 6.4, 0.7), 0.75, null], [H * 0.74, 5.4, -0.30, 0.05], [H * 1.14, 4.0, -3.5, 0.72],
-      [first - H * 0.35, 4.6, -13, 0.12], [mix(first, bottom, 0.3), 5, -60, 0], [bottom, 5, -620, -0.03],
-    ];
+    const at = el => el.getBoundingClientRect().top + scrollY, first = at(document.querySelector('#prism')), end = Math.max(first + H, document.documentElement.scrollHeight - innerHeight);
+    const asp = W / canvas.clientHeight, far = Math.max(9.6, 3.6 * 2 * sea.focal / asp), high = 1.5 + far * 0.09;
+    // Where the page is, then distance, height, and pitch, or null to keep the boat in view.
+    // Look up at her keel, come level in open water, and only then does the work arrive.
+    const level = first - H * 0.92;
+    path = [[0, far, high, null], [H * 0.40, mix(far, 6.0, 0.7), 0.78, null], [H * 0.72, 5.2, -0.30, 0.06], [mix(H * 0.72, level, 0.36), 4.3, -3.4, 0.66], [mix(H * 0.72, level, 0.55), 4.6, -4.8, 0.52], [level, 5.2, -5 * FATHOM + 1.2, 0]];
+    // each section hangs at the mark it is named for
+    for (const s of document.querySelectorAll('section[data-fathoms]')) path.push([at(s) - H * 0.2, 5.4, -s.dataset.fathoms * FATHOM, 0]);
+    path.push([end, 5.4, -BED + 1.7, -0.20]);
+    path = path.filter((p, i) => !i || p[0] > path[i - 1][0]);
   }
   function place(y) {
     for (let i = 1; i < path.length; i++) if (y <= path[i][0] || i === path.length - 1) {
-      const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + 1.62 - cam.y, cam.dist) - 0.012 : p[3];
+      const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + mix(1.6, 2.36, hold((cam.y - 0.8) / 1.4, 0, 1)) - cam.y, cam.dist) - 0.012 : p[3];
       return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(aim(a), aim(b), t)];
     }
   }
@@ -127,12 +129,13 @@
     id = document.hidden ? 0 : requestAnimationFrame(frame);
     const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); last = ms;
     const step = dt * (still ? 0.25 : 1); clock += step;
-    const ease = 1 - Math.exp(-dt * 1.6);
-    for (const k in goal) now[k] = Math.abs(goal[k] - now[k]) < 1e-4 ? goal[k] : mix(now[k], goal[k], ease);
-    const s = sea.state, x = clock * 0.9, water = (a, b) => sea.waterAt(a, b, clock, now.amp);
-    Object.assign(s, { amp: now.amp, gloom: now.gloom, rain: now.rain, sun: now.sun, night: now.night, });
-    const above = scrollY < H * 1.9;
-    s.boat = above ? rig.update(x, step, water, Math.max(now.night, now.gloom * 0.5)) : null;
+    const ease = 1 - Math.exp(-dt * 1.6), to = SEA[sky.sea];
+    for (const k in to) now[k] = Math.abs(to[k] - now[k]) < 1e-4 ? to[k] : mix(now[k], to[k], ease);
+    now.up = Math.abs(sky.up - now.up) < 1e-4 ? sky.up : mix(now.up, sky.up, 1 - Math.exp(-dt * (orb && orb.held ? 12 : 3)));
+    const s = sea.state, x = clock * 0.9, water = (a, b) => sea.waterAt(a, b, clock, now.amp), lit = light(now.up);
+    Object.assign(s, { amp: now.amp, gloom: now.gloom, rain: now.rain, sun: lit.sun, night: lit.night, floor: BED });
+    const above = cam.y === null || cam.y > -14;
+    if (above) s.boat = rig.update(x, step, water, Math.max(lit.night, now.gloom * 0.5)); else s.boat = null;
 
     if (!drag || !drag.moved || drag.id === null) { orbit.a += orbit.v * dt; orbit.v *= Math.exp(-dt * 2.6); }
     mouse.sx += (mouse.x - mouse.sx) * 0.05; mouse.sy += (mouse.y - mouse.sy) * 0.05;
@@ -149,13 +152,13 @@
       if (k === 1) cy = Math.max(cy, w + 0.7);
     }
     // eyes adjust to the dark up here, and settle again below
-    s.exposure = mix(now.exposure * mix(1, now.bright, now.gloom), mix(0.6, 0.42, Math.max(now.night, now.gloom)), hold(0.3 - cy, 0, 1));
+    s.exposure = mix(lit.exposure * mix(1, now.bright, now.gloom), mix(0.6, 0.42, Math.max(lit.night, now.gloom)), hold(0.3 - cy, 0, 1));
     s.cam = [cx, cy, cz];
     s.look = [swing, cam.pitch - (cy - cam.y) / cam.dist * 0.8 + (still ? 0 : mouse.sy * 0.015)];
     s.mouse = [mouse.x, mouse.y];
     const drawn = sea.render(clock);
     if (sea.failed) return lost();
-    if (drawn && !canvas.classList.contains('on')) { canvas.classList.add('on'); tour(); }
+    if (drawn && !canvas.classList.contains('on')) canvas.classList.add('on');
     if (window.OceanSound) OceanSound.setDepth(-cy);
     if (scrollY < H) follow(s);
   }
@@ -171,20 +174,24 @@
       el.style.transform = `translate(${(x - R).toFixed(1)}px, ${(y - R).toFixed(1)}px)`;
       el.style.visibility = z > 0.5 ? '' : 'hidden';
     }
+    const at = [Math.sin(0.32) * Math.cos(s.sun), Math.sin(s.sun), Math.cos(0.32) * Math.cos(s.sun)], on = a => at[0] * a[0] + at[1] * a[1] + at[2] * a[2], z = on(b.f);
+    orb.style.visibility = z > 0.1 ? '' : 'hidden';
+    orb.style.transform = `translate(${(w / 2 + on(b.r) / z * sea.focal * h).toFixed(1)}px, ${(h / 2 - on(b.u) / z * sea.focal * h + off).toFixed(1)}px)`;
   }
 
   function lost() { cancelAnimationFrame(id); id = 0; sea = null; canvas.remove(); document.body.classList.add('no-boat'); }
 
   async function start() {
-    try { await Promise.race([document.fonts.load("800 262px 'Schibsted Grotesk'", 'Hi, I’m Omkar'), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* the system face will do */ }
-    sea = window.Ocean && Ocean.create(canvas, { boat: Boat.build(), paint: Boat.paint() });
+    const [shape] = await Promise.all([Boat.load('assets/boat.json').catch(() => null), Promise.race([Promise.all([400, 600, 800].map(w => document.fonts.load(`${w} 100px Besley`)).concat(document.fonts.load('italic 400 100px Besley'))), new Promise(r => setTimeout(r, 2500))]).catch(() => 0)]);
+    sea = shape && window.Ocean && Ocean.create(canvas, { boat: shape, paint: Boat.paint() });
     if (!sea) return lost();
-    rig = Boat.rig(); rig.weather = SEAS.indexOf(picked.sea);
+    rig = Boat.rig(shape.parts);
     addThings(); measure();
     addEventListener('resize', measure); addEventListener('load', measure); document.fonts.ready.then(measure);
     new ResizeObserver(measure).observe(document.querySelector('main'));
     document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(id); id = 0; } else wake(); });
     wake();
   }
+  window.Deck = { get night() { return sea ? Math.max(sea.state.night, sea.state.gloom * 0.7) : 0; } };
   start();
 })();

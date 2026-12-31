@@ -15,11 +15,13 @@
   <meta property="og:image" content="https://omkar.firley.net/assets/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/besley-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/besley-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <canvas id="ocean" aria-hidden="true"></canvas>
+  <canvas id="cloth" aria-hidden="true"></canvas>
 
   <!-- The surface. The boat is drawn in js/boat.js and everything on it that can be pressed is a button in js/deck.js. -->
   <header id="top">
@@ -29,15 +31,20 @@
       <a href="https://github.com/CoolGuy2982">GitHub</a>
       <a href="https://www.linkedin.com/in/omkarmamid">LinkedIn</a>
       <a href="https://www.youtube.com/@omkarmamid">YouTube</a>
+      <button type="button" id="sound" aria-label="Sound of the sea" aria-pressed="false"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.6v4.8h3.1l4.6 3.9V5.7L7.1 9.6z"/><path class="wave" d="M15 9.2c1.5 1.7 1.5 3.9 0 5.6M17.8 6.6c3 3.2 3 7.6 0 10.8"/><path class="cut" d="M15.5 9.7l4.6 4.6M20.1 9.7l-4.6 4.6"/></svg></button>
     </nav>
     <div id="deck" role="group" aria-label="Things on the boat"></div>
-    <p id="weather">Press anything on the boat, or scroll to dive. Make the sea <span data-sea="calm">calm</span>, <span data-sea="choppy">choppy</span> or <span data-sea="stormy">stormy</span>, in <span data-sky="afternoon">the afternoon</span>, at <span data-sky="sunset">sunset</span> or at <span data-sky="night">night</span>, with <span data-sound>sound</span>.</p>
   </header>
 
+  <!-- Open water. The camera passes the keel and comes level before any work arrives. -->
+  <div id="open"></div>
+
   <main>
+    <!-- The calls are what a leadsman sang out as he read the marks on his line, in fathoms. Each section is at the depth it names. -->
     <!-- Each marked word plays its moment on the stage beside it. The list of moments is in js/site.js. -->
-    <section id="prism">
+    <section id="prism" data-fathoms="5">
       <div class="say">
+        <p class="call">By the mark five</p>
         <p>I’m Omkar Mamidpalliwar. I study computer science and AI at Purdue, and I’m building <b>Prism</b>, <span data-k="lamp">a lamp</span> that turns your desk into a computer. It <span data-k="piano">teaches piano</span>, <span data-k="math">checks your math</span>, <span data-k="cook">cooks with you</span>, <span data-k="record">plays records</span>, <span data-k="read">opens books</span> and <span data-k="hockey">keeps score</span>.</p>
         <p>In May 2026 it was <span data-k="box">a projector taped to a storage box</span>. Then it was <span data-k="shade">a lampshade over a table</span>. I cofounded it with Jonathan Solomon and built the hardware and software.</p>
         <p class="do"><button type="button" data-film="assets/prism/launch">Play the launch film</button> <button type="button" data-film="assets/prism/first-film">Play the first one</button> <a href="https://meetprism.co">meetprism.co</a></p>
@@ -45,8 +52,9 @@
       <figure class="stage"></figure>
     </section>
 
-    <section id="calcgpt">
+    <section id="calcgpt" data-fathoms="7">
       <div class="say">
+        <p class="call">By the mark seven</p>
         <p><b>CalcGPT</b> is a math tutor that over 2,000 people have used. It works through problems on <span data-k="board">a whiteboard</span>, turns an idea into <span data-k="game">a game</span>, writes you <span data-k="quiz">a quiz</span>, <span data-k="graph">graphs in 3D</span> and reads <span data-k="paper">your notes</span> off paper.</p>
         <p>I started it in high school and run it with Nihar Bagkar. <span data-k="dlp">This video</span> got it into Dream Learn Pitch, where it took 2nd. In 2026 it won <span data-k="check">$10,000</span> at Purdue, and I made <span data-k="crane">a new video</span>.</p>
         <p class="do"><button type="button" data-film="assets/media/calcgpt-demo">Play the full demo</button> <a href="https://calcgpt.ai">calcgpt.ai</a></p>
@@ -54,8 +62,9 @@
       <figure class="stage"></figure>
     </section>
 
-    <section id="saguaro">
+    <section id="saguaro" data-fathoms="10">
       <div class="say">
+        <p class="call">By the mark ten</p>
         <p><b>Saguaro</b> is a Python library for AI that helps before you ask. It <span data-k="watch">watches</span> what’s happening, <span data-k="small">a small model</span> decides whether anything matters, <span data-k="large">a large one</span> takes the hard parts, and it <span data-k="notes">keeps notes</span> as it <span data-k="loop">goes</span>.</p>
         <p>I also fine-tuned Gemma 3n on sensor data, so the small model can run on the device itself.</p>
         <p class="do"><a href="https://github.com/CoolGuy2982/saguaro">Code</a> <a href="https://huggingface.co/Firley/Saguaro-1.0-2b">Model</a> <a href="https://pypi.org/project/saguaro/">PyPI</a></p>
@@ -63,8 +72,9 @@
       <figure class="stage"></figure>
     </section>
 
-    <section id="research">
+    <section id="research" data-fathoms="13">
       <div class="say">
+        <p class="call">By the mark thirteen</p>
         <p>In Purdue’s CATALYST lab I study <b>how people learn physics with AI</b>. In 2026 I gave <span data-k="talk">a talk</span> at the AAPT Summer Meeting and brought <span data-k="poster">a poster</span>.</p>
         <p>We also built a practice exam site where you solve on a whiteboard and an AI grades your work. Hundreds of students have used it.</p>
         <p class="do"><a href="https://arxiv.org/abs/2607.29385">Paper</a> <a href="https://www.per-central.org/perc/2026/Detail.cfm?id=21430">Poster</a></p>
@@ -72,15 +82,17 @@
       <figure class="stage"></figure>
     </section>
 
-    <section id="before">
+    <section id="before" data-fathoms="15">
       <div class="say">
+        <p class="call">By the mark fifteen</p>
         <p>In high school I cofounded <b>Firley</b> and led a team of 8. <span data-k="ecolens">EcoLens</span> looks at what you’re holding and tells you how to recycle it, or what to buy instead. MicroLens names the <span data-k="blood">cells</span> and <span data-k="tissue">tissue</span> under a microscope. We made that one with a pathology lab.</p>
         <p>I’ve also put an AI inside <span data-k="scorpion">a robot scorpion</span>, taken 3rd at a Purdue hackathon with <span data-k="proto">Proto</span>, and made <span data-k="saasy">SaaSy</span>, which tries to run a software business by itself.</p>
       </div>
       <figure class="stage"></figure>
     </section>
 
-    <section id="all">
+    <section id="all" data-fathoms="17">
+      <p class="call">By the mark seventeen</p>
       <h2>Everything</h2>
       <table>
         <tbody>
@@ -114,6 +126,7 @@
     </nav>
     <a href="#top" data-up>Back to the boat</a>
   </footer>
+  <script src="js/cloth.js"></script>
   <script src="js/site.js"></script>
   <script src="js/boat.js"></script>
   <script src="js/sea.js"></script>

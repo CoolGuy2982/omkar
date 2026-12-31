@@ -197,7 +197,7 @@
       const w = this.words[this.at];
       if (w.clip) w.view.pause();
       w.view.classList.remove('now'); w.node.classList.remove('on', 'full'); w.node.style.removeProperty('--p');
-      this.film = node; node.classList.add('now'); this.root.classList.remove('scrubs'); this.root.append(node);
+      this.film = node; node.classList.add('now', 'film'); this.root.classList.remove('scrubs'); this.root.append(node);
       if (this.root.getBoundingClientRect().top < 0) this.root.scrollIntoView({ block: 'start' });
     }
     close() { if (this.film) { this.film.remove(); this.film = null; } }
@@ -216,6 +216,76 @@
 
   const stages = [...document.querySelectorAll('section')].filter(s => s.querySelector('.stage')).map(s => new Stage(s));
 
+  // ---- the sailcloth. Each stage's current view is thrown onto a sail that hangs where the stage is.
+  const sheet = document.querySelector('#cloth'), sails = [];
+  let cloth = null, laid = null, lastY = scrollY, pull = 0, tugged = 0, pointer = [-1e4, -1e4];
+  addEventListener('pointermove', e => { pointer = [e.clientX, e.clientY]; }, { passive: true });
+
+  // Lines of code are lettered straight onto the canvas.
+  function lettered(lit) {
+    const c = el('canvas', { width: 1440, height: 810 }), g = c.getContext('2d');
+    g.fillStyle = '#0c2a31'; g.fillRect(0, 0, 1440, 810); g.font = "500 37px ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, Menlo, monospace"; g.textBaseline = 'middle';
+    SAGUARO.forEach((t, i) => { const y = 405 + (i - (SAGUARO.length - 1) / 2) * 64, on = lit.includes(i); if (on) { g.fillStyle = '#6cf0c4'; g.fillRect(64, y - 32, 1312, 64); } g.fillStyle = on ? '#06251b' : '#dfeae6'; g.fillText(t, 88, y + 2, 1264); });
+    return c;
+  }
+  // A picture for the cloth: the poster first, then every frame of the video.
+  function feed(w) {
+    if (!w.tex) {
+      w.tex = cloth.texture(); w.shape = 16 / 9;
+      if (w.code) cloth.put(w.tex, lettered(w.code), true);
+      else { const i = new Image(); i.onload = () => { if (!w.rolling) { cloth.put(w.tex, i, true); if (!w.clip && !w.youtube) w.shape = i.naturalWidth / i.naturalHeight; else w.whole = i.naturalWidth / i.naturalHeight; } w.ready = true; }; i.src = w.clip ? `${w.clip}.webp` : w.photo; }
+      if (w.code) w.ready = true;
+    }
+    const v = w.clip && w.view;
+    if (v && v.readyState >= 2 && !v.seeking && v.currentTime !== w.shownAt) {
+      try { cloth.put(w.tex, v); if (!w.rolling) { cloth.gl.texParameteri(cloth.gl.TEXTURE_2D, cloth.gl.TEXTURE_MIN_FILTER, cloth.gl.LINEAR); w.rolling = true; } w.ready = true; w.whole = v.videoWidth / v.videoHeight; w.shownAt = v.currentTime; }
+      catch (e) { if (!w.asked) { w.asked = true; fetch(v.src).then(r => r.blob()).then(b => { v.src = URL.createObjectURL(b); this_run(); }).catch(() => {}); } }
+    }
+    return w;
+  }
+  const this_run = () => stages.forEach(s => s.run());
+  // cover a frame of one shape with a picture of another
+  const cover = (pic, frame) => { const k = (pic || frame) / frame; return k > 1 ? [1 / k, 1, (1 - 1 / k) / 2, 0] : [1, k, 0, (1 - k) / 2]; };
+
+  function hang(now, dt) {
+    const W = innerWidth, H = sheet.clientHeight, wide = W > 820, dy = scrollY - lastY; lastY = scrollY;
+    tugged += (Math.max(-1.6, Math.min(1.6, dy / Math.max(dt, 0.008) / 1500)) - tugged) * (1 - Math.exp(-dt * 9)); pull += (tugged - pull) * (1 - Math.exp(-dt * 3.2));
+    const open = document.querySelector('main').getBoundingClientRect().top;
+    if (open > H * 2.2) { if (laid !== false) { laid = false; sheet.style.visibility = 'hidden'; } return; }
+    const show = stages.map(s => ({ s, r: s.root.getBoundingClientRect() })), gap = show[0].r.left - document.querySelector('#prism .say').getBoundingClientRect().right, line = wide ? show[0].r.left - gap * 0.40 : -40;
+    const calls = [...document.querySelectorAll('section[data-fathoms]')], last = document.querySelector('#all').getBoundingClientRect(), foot = last.top - 150;
+    const start = document.querySelector('#open').getBoundingClientRect().top + H * 0.35;
+    if (laid !== true) { laid = true; sheet.style.visibility = ''; }
+    const t = still.matches ? 40 : now / 1000, deep = Math.min(1, Math.max(0, -open / 5000));
+    cloth.begin(t, W, H, deep, window.Deck ? Deck.night : 0);
+    if (wide && foot > -100 && start < H) { cloth.line(line, Math.max(start, -20), Math.min(foot, H + 20), Math.max(start, -20) + scrollY); if (foot < H) cloth.lead(line, foot); }
+    for (const c of calls) { const r = c.getBoundingClientRect(); if (wide && c.querySelector('.stage') && r.top > -60 && r.top < H) cloth.mark(line, r.top + 64, +c.dataset.fathoms, pull); }
+    show.forEach(({ s, r }, i) => {
+      const m = sails[i] || (sails[i] = { seed: i * 1.7, fade: 1, show: 0, slack: 1, pull: 0, touch: 0, point: [0.5, 0.5], shape: 16 / 9 });
+      if (r.bottom < -120 || r.top > H + 120) return;
+      const w = s.words[s.at]; feed(w);
+      if (m.on !== w && w.ready) { m.from = m.on; m.on = w; m.fade = m.from ? 0 : 1; }
+      const ease = k => 1 - Math.exp(-dt * k), film = !!s.film, on = m.on || w;
+      m.fade = Math.min(1, m.fade + dt * 4); m.show += ((on.ready && !film ? 1 : 0) - m.show) * ease(6);
+      m.shape += ((film ? 16 / 9 : on.shape || 16 / 9) - m.shape) * (m.show < 0.05 ? 1 : ease(7));
+      m.slack += ((film ? 0.06 : still.matches ? 0.35 : wide ? 1 : 0.6) - m.slack) * ease(3); m.pull = still.matches || film ? 0 : pull;
+      const full = r.width / r.height, pw = m.shape < full ? r.height * m.shape : r.width, ph = m.shape < full ? r.height : r.width / m.shape;
+      Object.assign(m, { x: r.left, y: r.top, w: pw, h: ph, hem: wide ? Math.max(15, Math.min(24, r.width * 0.019)) : 11, thick: wide ? Math.max(13, r.width * 0.0135) : 9, line });
+      if (!wide) m.x += (r.width - pw) / 2;
+      const at = [(pointer[0] - m.x) / pw, (pointer[1] - m.y) / ph], inside = at[0] > 0 && at[0] < 1 && at[1] > 0 && at[1] < 1 && matchMedia('(hover: hover)').matches && !film;
+      m.touch += ((inside && !still.matches ? 1 : 0) - m.touch) * ease(4); if (inside) m.point = [m.point[0] + (at[0] - m.point[0]) * ease(7), m.point[1] + (at[1] - m.point[1]) * ease(7)];
+      m.a = on.tex; m.b = (m.from || on).tex; m.fitA = cover(on.whole, m.shape); m.fitB = cover((m.from || on).whole || (m.from || on).shape, m.shape);
+      cloth.sail(m, wide ? line - 16 : m.x - m.hem - 7);
+    });
+  }
+  if (sheet && window.Cloth) {
+    cloth = Cloth.create(sheet);
+    if (cloth) {
+      document.body.classList.add('hung');
+      sheet.addEventListener('webglcontextlost', () => { cloth = null; document.body.classList.remove('hung'); sheet.remove(); });
+    }
+  }
+
   // Only stages that are mostly on screen run.
   const io = new IntersectionObserver(es => es.forEach(e => {
     const s = stages.find(s => s.root === e.target), seen = e.intersectionRatio >= 0.55;
@@ -226,7 +296,8 @@
   stages.forEach(s => io.observe(s.root));
 
   let looping = 0;
-  function loop(now) { looping = requestAnimationFrame(loop); for (const s of stages) if (s.seen) s.tick(now); }
+  let before = 0;
+  function loop(now) { looping = requestAnimationFrame(loop); for (const s of stages) if (s.seen) s.tick(now); if (cloth) hang(now, Math.min(0.05, Math.max(0.001, (now - before) / 1000))); before = now; }
   const wake = () => { cancelAnimationFrame(looping); if (!document.hidden) loop(performance.now()); };
   document.addEventListener('visibilitychange', () => { wake(); stages.forEach(s => s.run()); });
   wake();
