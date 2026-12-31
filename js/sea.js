@@ -374,7 +374,7 @@
   in vec3 vW;
   uniform vec4 uHull;
   out vec4 o;` + HULL + `
-  void main(){ if (hull(vW.xz - uHull.xy) < -0.02) discard; o = vec4(0.0); }`;
+  void main(){ if (!gl_FrontFacing && hull(vW.xz - uHull.xy) < -0.02) discard; o = vec4(0.0); }`;
 
   const SEA_F = HEAD + VIEW + HULL + `
   in vec2 vP;
@@ -661,6 +661,48 @@
   uniform sampler2D uSrc;
   void main(){ o = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0); }`;
 
+  // a shoal keeping company with the boat. Each fish is one bent quad, drawn from its number alone.
+  const FISH = 90;
+  const FISH_V = `#version 300 es
+  precision highp float;
+  uniform vec3 uCam, uFwd, uRight, uUp, uShoal;
+  uniform vec2 uRes;
+  uniform float uTime;
+  out vec2 vQ;
+  out vec3 vW, vD;
+  out float vK;
+  float h(float n){ return fract(sin(n * 127.1 + 3.7) * 43758.5453); }
+  void main(){
+    float n = float(gl_InstanceID), a = h(n), b = h(n + 91.0), c = h(n + 211.0), t = uTime;
+    int v = gl_VertexID; float s = float(v / 2) / 7.0, side = float(v % 2) * 2.0 - 1.0;
+    // they hold together loosely, pour round one another, and turn as one now and then
+    vec3 o = vec3((a - 0.5) * 4.6, (b - 0.5) * 1.5, (c - 0.5) * 2.4); float w = t * 0.23 + a * 1.1;
+    o += vec3(sin(w * 1.7 + b * 6.0) * 0.5, sin(w * 2.3 + c * 6.0) * 0.22, cos(w * 1.3 + a * 6.0) * 0.6); o.y += sin(o.x * 0.9 + t * 0.35) * 0.35; 
+    float turn = sin(t * 0.21 + o.x * 0.25) * 0.55, len = 0.17 + 0.09 * b, beat = t * (6.0 + 3.0 * c) + n;
+    vec3 f = normalize(vec3(cos(turn), 0.14 * cos(o.x * 0.9 + t * 0.35), sin(turn))), l = normalize(vec3(-f.z, 0.0, f.x)), u = cross(l, f);
+    float bend = sin(beat - s * 3.6) * 0.075 * s * s;
+    vec3 p = uShoal + o + f * (0.5 - s) * len + l * bend * len * 2.0 + u * side * len * 0.21;
+    vQ = vec2(s, side); vW = p; vD = l; vK = a;
+    vec3 e = p - uCam; e = vec3(dot(e, uRight), dot(e, uUp), dot(e, uFwd));
+    gl_Position = vec4(e.x * ${(2 * FOCAL).toFixed(3)} * uRes.y / uRes.x, e.y * ${(2 * FOCAL).toFixed(3)}, 0.0, max(e.z, 0.05)); if (e.z < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  }`;
+  const FISH_F = HEAD + VIEW + `
+  in vec2 vQ;
+  in vec3 vW, vD;
+  in float vK;
+  out vec4 o;
+  void main(){
+    float s = vQ.x, y = vQ.y, body = s < 0.80 ? pow(max(sin(pow(s / 0.86, 0.62) * PI), 0.0), 0.75) * 0.92 : mix(0.13, 0.95, pow((s - 0.80) / 0.20, 0.9)), fork = s > 0.90 ? (s - 0.90) / 0.10 * 0.55 : 0.0;
+    float d = body - abs(y), e = fwidth(y) + 0.02; float a = smoothstep(0.0, e, d) * smoothstep(-0.02, e, abs(y) - fork); if (a < 0.02 || lens(ray()) > 0.0) discard;
+    vec3 v = vW - uCam; float t = length(v); vec3 rd = v / t; float d0 = max(-uCam.y, 0.0);
+    vec3 sky = volumeColor(vec3(0.0, 1.0, 0.0), max(-vW.y, 0.0)), back = volumeColor(rd, d0);
+    float flash = pow(abs(dot(normalize(vD), normalize(vec3(0.25, 0.25, 1.0)))), 5.0);
+    vec3 c = mix(sky * vec3(0.55, 0.62, 0.66) * (0.75 + 2.6 * flash), sky * 0.07, smoothstep(-0.05, 0.42, y / max(body, 0.1) * 0.8));
+    c = mix(c, sky * 0.05, smoothstep(0.045, 0.030, length(vec2(s - 0.12, y * 0.21 - 0.03))));
+    c = mix(back, c, exp(-t * 0.075)); a *= smoothstep(1.0, 2.2, t);
+    o = vec4(finish(c), 1.0) * a;
+  }`;
+
   // rain, in three sheets
   const RAIN = HEAD + VIEW + `
   out vec4 o;
@@ -713,7 +755,7 @@
     vec2 g = q * 2.2, id = floor(g), f = fract(g) - 0.5; float r = hash12(id + 4.0);       // pebbles and shell
     if (r > 0.86) c = mix(c, mix(vec3(0.55, 0.52, 0.45), vec3(0.13, 0.12, 0.11), step(0.94, r)), smoothstep(0.10 + 0.2 * (r - 0.86), 0.04, length(f - (vec2(hash12(id + 1.3), r) - 0.5) * 0.5)) * (1.0 - e));
     float k = textureLod(uD, vec3(q * 0.42 / TILE.y, 2), 1.0 + t * 0.1).a;
-    return c * vec3(0.24, 0.80, 0.80) * (0.62 + 1.5 * max(k - 0.9, 0.0));
+    return c * vec3(0.52, 0.86, 1.12) * (1.15 + 2.6 * max(k - 0.9, 0.0));
   }
   void main(){
     vec3 r = ray(), rd = normalize(r);
@@ -872,7 +914,7 @@
       if (!ok) throw new Error('no float render targets');
       gl.getExtension('EXT_float_blend');
       const src = { spec: [QUAD, SPECTRUM], fft: [QUAD, FFT], res: [QUAD, RESOLVE], rip: [QUAD, RIPPLE], noise: [QUAD, NOISE], air: [QUAD, AIR], env: [QUAD, ENV], back: [QUAD, BACK], sea: [SEA_V, SEA_F], shaft: [QUAD, SHAFT], haze: [QUAD, HAZE] };
-      if (opts.boat) Object.assign(src, { boat: [BOAT_V, BOAT_F], cast: [BOAT_V, EMPTY], cover: [SEA_V, COVER], layer: [QUAD, LAYER], glow: [GLOW_V, GLOW_F], rain: [QUAD, RAIN] });
+      if (opts.boat) Object.assign(src, { boat: [BOAT_V, BOAT_F], cast: [BOAT_V, EMPTY], cover: [SEA_V, COVER], layer: [QUAD, LAYER], glow: [GLOW_V, GLOW_F], rain: [QUAD, RAIN], fish: [FISH_V, FISH_F] });
       const P = {};
       for (const k in src) P[k] = program(gl, src[k][0], src[k][1]);   // start them all, then wait, so they compile side by side
       pending = { P, par: gl.getExtension('KHR_parallel_shader_compile') };
@@ -1223,7 +1265,9 @@
       if (cam[1] < 1.4) {
         gl.disable(gl.DEPTH_TEST); if (seen) gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const u = common(R.P.haze, cam, b, t); bind(u, 'uShaft', 6, R.shaft.t); gl.uniform1f(u.uSolid, seen ? 0 : 1); gl.uniform1f(u.uFloor, state.floor); gl.uniform2fv(u.uLook, state.look); gl.uniform2fv(u.uMouse, state.mouse);
-        gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (seen && R.P.fish && cam[1] < 0.5) { gl.enable(gl.BLEND); const f = common(R.P.fish, cam, b, t); gl.uniform3f(f.uShoal, cam[0] + Math.sin(state.look[0]) * 6.5 + Math.sin(t * 0.09) * 1.4 - 0.9, -6.6 + Math.sin(t * 0.13) * 0.5, cam[2] + Math.cos(state.look[0]) * 6.5); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 16, FISH); }
+        gl.disable(gl.BLEND);
       }
     }
 

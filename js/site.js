@@ -233,7 +233,7 @@
     if (!w.tex) {
       w.tex = cloth.texture(); w.shape = 16 / 9;
       if (w.code) cloth.put(w.tex, lettered(w.code), true);
-      else { const i = new Image(); i.onload = () => { if (!w.rolling) { cloth.put(w.tex, i, true); if (!w.clip && !w.youtube) w.shape = i.naturalWidth / i.naturalHeight; else w.whole = i.naturalWidth / i.naturalHeight; } w.ready = true; }; i.src = w.clip ? `${w.clip}.webp` : w.photo; }
+      else { const i = new Image(); i.decoding = 'async'; i.onload = () => { if (!w.rolling) { cloth.put(w.tex, i, true); if (!w.clip && !w.youtube) w.shape = i.naturalWidth / i.naturalHeight; else w.whole = i.naturalWidth / i.naturalHeight; } w.ready = true; }; i.src = w.clip ? `${w.clip}.webp` : w.photo; }
       if (w.code) w.ready = true;
     }
     const v = w.clip && w.view;
@@ -262,8 +262,8 @@
     for (const c of calls) { const r = c.getBoundingClientRect(); if (wide && c.querySelector('.stage') && r.top > -60 && r.top < H) cloth.mark(line, r.top + 1, +c.dataset.fathoms, pull); }
     show.forEach(({ s, r }, i) => {
       const m = sails[i] || (sails[i] = { seed: i * 1.7, fade: 1, show: 0, slack: 1, pull: 0, touch: 0, point: [0.5, 0.5], shape: 16 / 9 });
-      if (r.bottom < -120 || r.top > H + 120) return;
-      const w = s.words[s.at]; feed(w);
+      if (r.bottom < -120 || r.top > H + 120) { if (Math.abs(r.top) < H * 2.6) feed(s.words[s.at]); return; }       // fetched before it's needed
+      const w = s.words[s.at]; feed(w); if (s.seen) feed(s.words[(s.at + 1) % s.words.length]);
       if (m.on !== w && w.ready) { m.from = m.on; m.on = w; m.fade = m.from ? 0 : 1; }
       const ease = k => 1 - Math.exp(-dt * k), film = !!s.film, on = m.on || w;
       m.fade = Math.min(1, m.fade + dt * 4); m.show += ((on.ready && !film ? 1 : 0) - m.show) * ease(6);

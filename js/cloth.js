@@ -61,8 +61,8 @@
   }
 
   void main(){
-    vec2 px = vP * uBox.zw; vec3 sea = mix(vec3(0.86, 1.0, 0.97), vec3(0.60, 0.84, 0.88), uDeep) * mix(1.0, 0.80, uNight);
-    float lit = 0.80 + 0.34 * net((uBox.xy + px) * 0.0085) * (1.0 - 0.45 * uDeep);
+    vec2 px = vP * uBox.zw; vec3 sea = mix(vec3(0.86, 1.0, 0.97), vec3(0.72, 0.86, 0.87), uDeep) * mix(1.0, 0.80, uNight);
+    float lit = 0.88 + 0.17 * net((uBox.xy + px) * 0.0125) * (1.0 - 0.45 * uDeep);
 
     if (uKind < 0.5){                                       // the sail
       vec2 a = min(px, uBox.zw - px); float edge = min(a.x, a.y), hem = uHem;
@@ -70,7 +70,7 @@
       // light on the folds
       float k = dot(vN, normalize(vec3(-0.45, -0.75, 1.15))) / 0.80, shade = clamp(0.34 + 0.70 * k, 0.35, 1.30);
       float weave = (h1(floor(px * uDpr)) - 0.5) * 0.05 + 0.030 * sin(px.x * 2.1) * sin(px.y * 2.1);
-      vec3 cloth = vec3(0.86, 0.80, 0.66) * (0.90 + 0.16 * vn(px * 0.018 + uSeed) + weave);
+      vec3 cloth = vec3(0.92, 0.80, 0.63) * (0.90 + 0.16 * vn(px * 0.018 + uSeed) + weave);
       // tabling round the edge, two rows of stitching, a worked eyelet at every lashing
       float fold = smoothstep(hem * 0.98, hem * 0.90, edge); cloth *= 1.0 - 0.10 * (1.0 - fold) * smoothstep(hem * 1.25, hem, edge) - 0.05 * fold;
       float along = a.x < a.y ? px.y : px.x, dash = step(0.36, fract(along / 6.5));
@@ -105,7 +105,7 @@
       float q = x / w, n = sqrt(1.0 - q * q); vec3 c = vec3(0.30, 0.34, 0.37) * (0.35 + 0.85 * clamp(n * 0.8 - q * 0.55, 0.0, 1.0)) * (0.85 + 0.3 * vn(px * 0.22)); o = vec4(c * sea * lit, 1.0) * smoothstep(1.0, 0.85, abs(q)); return;
     }
     // the marks of the lead line: leather, white calico, red bunting, blue serge
-    float y = vP.y, x = vP.x; int m = int(uMark + 0.5); vec3 c = m == 5 || m == 15 ? vec3(0.88, 0.85, 0.76) : m == 7 || m == 17 ? vec3(0.72, 0.13, 0.09) : m == 13 ? vec3(0.13, 0.20, 0.42) : vec3(0.36, 0.20, 0.11);
+    float y = vP.y, x = vP.x; int m = int(uMark + 0.5); vec3 c = m == 5 || m == 15 ? vec3(0.88, 0.85, 0.76) : m == 7 || m == 17 ? vec3(0.72, 0.13, 0.09) : m == 13 ? vec3(0.20, 0.32, 0.66) : vec3(0.36, 0.20, 0.11);
     float cut = 0.0; if (m == 2 && x > 0.3) cut = smoothstep(0.045, 0.03, abs(y - 0.5)); if (m == 3 && x > 0.3) cut = max(smoothstep(0.045, 0.03, abs(y - 0.33)), smoothstep(0.045, 0.03, abs(y - 0.67)));
     if (m == 10) cut = smoothstep(4.6, 3.8, length(px - vec2(uBox.z * 0.62, uBox.w * 0.5)));
     float ragged = vn(vec2(y * 9.0, uSeed)) * 0.05; if (cut > 0.5 || x > 0.97 - ragged) discard;

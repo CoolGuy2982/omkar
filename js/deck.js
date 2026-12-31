@@ -115,7 +115,7 @@
     path = [[0, far, high, null], [H * 0.40, mix(far, 6.0, 0.7), 0.78, null], [H * 0.72, 5.2, -0.30, 0.06], [mix(H * 0.72, level, 0.36), 4.3, -3.4, 0.66], [mix(H * 0.72, level, 0.55), 4.6, -4.8, 0.52], [level, 5.2, -5 * FATHOM + 1.2, 0]];
     // each section hangs at the mark it is named for
     for (const s of document.querySelectorAll('section[data-fathoms]')) path.push([at(s) - H * 0.2, 5.4, -s.dataset.fathoms * FATHOM, 0]);
-    path.push([end, 5.4, -BED + 1.7, -0.20]);
+    path.push([end, 5.4, -BED + 1.6, -0.24]);
     path = path.filter((p, i) => !i || p[0] > path[i - 1][0]);
   }
   function place(y) {
