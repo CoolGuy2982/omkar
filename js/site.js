@@ -39,7 +39,9 @@
     paper: clip('notes', 'Sending a page of handwritten notes to CalcGPT with a phone'),
     dlp: youtube('2QcAVUF1WH4', 'dlp', 'my Dream Learn Pitch video', '5:00'),
     check: photo('media/check', 'Omkar holding a $10,000 check made out to CalcGPT'),
-    crane: youtube('tNDb8FVOHe8', 'crane', 'the newer CalcGPT video', '2:48'),
+    second: photo('media/second', 'Omkar holding a 2nd place certificate at the Dream Learn Pitch finale'),
+    crane: clip('crane', 'The page the paper cranes opened, with a crane that turns and the words So you’ve unfolded me'),
+    film: youtube('RINb7-2_pzs', 'crane', 'the video from the paper cranes', '2:28'),
 
     talk: youtube('kZlaFQ9HnKc', 'talk', 'my AAPT talk', '11:11'),
     poster: photo('media/poster', 'Omkar beside a poster titled Students’ AI Literacy and Chatbot Preferences'),
