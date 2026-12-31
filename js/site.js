@@ -248,7 +248,7 @@
   const cover = (pic, frame) => { const k = (pic || frame) / frame; return k > 1 ? [1 / k, 1, (1 - 1 / k) / 2, 0] : [1, k, 0, (1 - k) / 2]; };
 
   function hang(now, dt) {
-    const W = innerWidth, H = sheet.clientHeight, wide = W > 820, dy = scrollY - lastY; lastY = scrollY;
+    const W = sheet.clientWidth, H = sheet.clientHeight, wide = innerWidth > 820, dy = scrollY - lastY; lastY = scrollY;
     tugged += (Math.max(-1.6, Math.min(1.6, dy / Math.max(dt, 0.008) / 1500)) - tugged) * (1 - Math.exp(-dt * 9)); pull += (tugged - pull) * (1 - Math.exp(-dt * 3.2));
     const open = document.querySelector('main').getBoundingClientRect().top;
     if (open > H * 2.2) { if (laid !== false) { laid = false; sheet.style.visibility = 'hidden'; } return; }

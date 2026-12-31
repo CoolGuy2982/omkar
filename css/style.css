@@ -141,7 +141,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
   .say p { font-size: 20px; }
   .stage pre { font-size: clamp(8.5px, 2.65vw, 16px); line-height: 1.6; }
   header::before { background-image: url(../assets/surface-tall.webp); }
-  header nav { right: var(--side); left: var(--side); justify-content: center; top: 10px; }
+  header nav { right: var(--side); left: var(--side); justify-content: center; top: 10px; gap: 4px 15px; font-size: 15px; align-items: center; }
   .do button, .do a, nav a, [data-up] { padding: 6px 0; }
   .stage .yt span { font-size: 17px; }
   table, tbody { display: block; }
