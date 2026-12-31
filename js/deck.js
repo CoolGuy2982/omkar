@@ -18,11 +18,19 @@
     slate: ['CalcGPT', '#calcgpt', 'board'],
     cradle: ['Physics', '#research', 'talk'],
     cactus: ['Saguaro', '#saguaro', 'watch'],
-    bell: ['Bell', () => { const n = bells(); for (let i = 0; i < n; i++) setTimeout(() => { if (rig) { rig.ring(); wake(); } if (window.OceanSound) OceanSound.bell(); }, Math.floor(i / 2) * 1500 + (i % 2) * 420); }],
+    bell: ['Bell', strike],
   };
   const SEA = [{ amp: 0.34, gloom: 0, rain: 0, bright: 1 }, { amp: 1.1, gloom: 0.12, rain: 0, bright: 1.05 }, { amp: 2, gloom: 0.92, rain: 1, bright: 1.75 }];
 
   // Ship's bells: one for every half hour of a four hour watch, struck in pairs.
+  // Press it while it's still ringing and it stops counting and gives one stroke a press.
+  let due = [], struck = -1e9;
+  function ring() { struck = performance.now(); if (rig) { rig.ring(); wake(); } if (window.OceanSound) OceanSound.bell(); }
+  function strike() {
+    const n = performance.now() - struck < 1600 ? 1 : bells();
+    due.forEach(clearTimeout); due = []; ring();
+    for (let i = 1; i < n; i++) due.push(setTimeout(ring, Math.floor(i / 2) * 1500 + (i % 2) * 420));
+  }
   const bells = () => { const d = new Date(); return Math.floor(((d.getHours() % 4) * 60 + d.getMinutes()) / 30) || 8; };
 
   // The height of the sun in radians, starting where it is for you now. Below zero the moon has it.
