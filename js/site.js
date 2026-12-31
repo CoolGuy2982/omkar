@@ -40,7 +40,7 @@
     check: photo('media/check', 'Omkar holding a $10,000 check made out to CalcGPT'),
     crane: youtube('tNDb8FVOHe8', 'crane', 'the newer CalcGPT video', '2:48'),
 
-    talk: photo('media/talk', 'Omkar at a podium beside a slide about AI preferences and beliefs in physics learning'),
+    talk: youtube('kZlaFQ9HnKc', 'talk', 'my AAPT talk', '11:11'),
     poster: photo('media/poster', 'Omkar beside a poster titled Students’ AI Literacy and Chatbot Preferences'),
 
     ecolens: youtube('tBsuwcZe7NM', 'ecolens', 'the EcoLens video', ''),
