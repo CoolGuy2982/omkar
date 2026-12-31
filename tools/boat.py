@@ -361,7 +361,7 @@ tube([tuple(bk), tuple(bk + np.array([0, .035, -.020]))], .017, C['black'], IRON
 spin([(0, pz + .075), (.026, pz + .065), (.028, pz + .010), (.028, pz + .004)], C['black'], IRON, 22, PB); spin([(.0285, pz + .004), (.0285, pz - .004)], C['red'], PAINT, 22, PB); spin([(.028, pz - .004), (.028, pz - .05), (.019, pz - .06), (.018, .02), (.09, .014), (.095, 0)], C['black'], IRON, 26, PB)
 # the robot scorpion on its crate
 part('crate'); crate(stand(-.86), .52, .30, .20)
-part('fillS'); block(.42, .20, .17, C['dark'], WOOD, .004, stand(-.86) @ T(-.02, 0, .28)); block(.50, .28, .18, C['dark'], WOOD, .004, stand(-.86) @ T(0, 0, .10))      # never seen, it only closes the gaps between the legs for the outline
+part('fillS'); block(.30, .10, .10, C['dark'], WOOD, .004, stand(-.86) @ T(-.05, 0, .25)); block(.50, .28, .18, C['dark'], WOOD, .004, stand(-.86) @ T(0, 0, .10))      # never seen, it only closes the gaps between the legs for the outline
 # CalcGPT, a chalkboard on an easel
 part('slate', (-.20, -.30, 1.1)); EA = stand(-.20); SL = EA @ T(0, 0, .15) @ R('x', 11)
 for sx in (-1, 1): tube([(sx * .25, -.05, 0), (sx * .20, .06, .66)], .014, C['ash'], WOOD, 8, M=EA)

@@ -657,8 +657,8 @@
   uniform sampler2D uSrc;
   void main(){ o = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0); }`;
 
-  // Which things can be pressed. The things are drawn flat, each in its own number, and then a thick line
-  // follows the edge of each one: as wide as uWide pixels, white, or the page's green when it is pointed at.
+  // Which things can be pressed. The things are drawn flat, each in its own number, and then a fine line
+  // follows the edge of each one with a little light around it, and turns bolder and green when it is pointed at.
   const PICK = `#version 300 es
   precision mediump float;
   uniform float uHot, uPick;
@@ -671,16 +671,17 @@
   uniform vec2 uRes;
   void main(){
     vec2 q = gl_FragCoord.xy / uRes; vec4 c = texture(uSrc, q);
-    float near = 0.0, far = 0.0, hot = 0.0;
-    for (int i = 0; i < 28; i++){
-      float k = i < 8 ? 0.5 : 1.0, a = i < 8 ? float(i) * 0.7854 : float(i - 8) * 0.31416;
-      vec4 s = texture(uSrc, q + vec2(cos(a), sin(a)) * uWide * k / uRes);
-      near = max(near, s.a); if (s.a > 0.01) hot = max(hot, s.g / s.a);
-      vec4 t = texture(uSrc, q + vec2(cos(a), sin(a)) * uWide * 1.5 * k / uRes); far = max(far, t.a);
+    if (c.a > 0.99){ o = vec4(0.0); return; }
+    float fine = 0.0, bold = 0.0, glow = 0.0, hot = 0.0;
+    for (int i = 0; i < 12; i++){
+      float a = float(i) * 0.5236; vec2 d = vec2(cos(a), sin(a)) * uWide / uRes;
+      vec4 s1 = texture(uSrc, q + d * 0.42), s2 = texture(uSrc, q + d * 0.85), s3 = texture(uSrc, q + d.yx * 1.7), s4 = texture(uSrc, q + d * 2.7);
+      fine = max(fine, s1.a); bold = max(bold, s2.a); glow += s2.a * 0.4 + s3.a * 0.35 + s4.a * 0.25;
+      hot = max(hot, max(max(s1.g, s2.g), max(s3.g, s4.g)));
     }
-    float line = near * (1.0 - c.a), edge = far * (1.0 - near) * 0.42 * (1.0 - c.a);
-    vec3 col = mix(vec3(1.0), vec3(0.424, 0.941, 0.769), clamp(hot * 1.4, 0.0, 1.0));
-    o = vec4(col * line + vec3(0.02, 0.10, 0.14) * edge, line + edge) * uShow;
+    glow /= 12.0; hot = clamp(hot, 0.0, 1.0);
+    float line = mix(fine, bold, hot), k = max(line * mix(0.9, 1.0, hot), glow * mix(0.55, 0.95, hot)) * (1.0 - c.a);
+    o = vec4(mix(vec3(1.0, 0.965, 0.88), vec3(0.424, 0.941, 0.769), hot), 1.0) * k * uShow;
   }`;
 
   // a shoal keeping company with the boat. Each fish is one bent quad, drawn from its number alone.
@@ -1293,7 +1294,7 @@
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
             gl.bindFramebuffer(gl.FRAMEBUFFER, B.pickF); gl.clear(gl.COLOR_BUFFER_BIT); boatPass('pick', cam, b, t, w, h);
             gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(R.vq); gl.enable(gl.BLEND);
-            const L = R.P.line; gl.useProgram(L.p); bind(L.u, 'uSrc', 0, B.pickT); gl.uniform2f(L.u.uRes, w, h); gl.uniform1f(L.u.uShow, boat.show); gl.uniform1f(L.u.uWide, (canvas.clientWidth < 700 ? 2.6 : 4) * w / canvas.clientWidth);
+            const L = R.P.line; gl.useProgram(L.p); bind(L.u, 'uSrc', 0, B.pickT); gl.uniform2f(L.u.uRes, w, h); gl.uniform1f(L.u.uShow, boat.show); gl.uniform1f(L.u.uWide, (canvas.clientWidth < 700 ? 3 : 4) * w / canvas.clientWidth);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
           }
         }

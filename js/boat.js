@@ -82,7 +82,7 @@
           [swing, vs] = spring(swing, vs, -sp.pitch - sp.vp * 0.10, 30, 1.4, h); [ding, vd] = spring(ding, vd, -sp.pitch, 60, 1.6, h);
         }
         sp.y = Math.max(gy - 0.25, Math.min(gy + 0.25, sp.y));
-        at[0] = x; at[1] = sp.y; state.level = c; state.wind = 1 + W;
+        at[0] = x; at[1] = sp.y; state.level = c; state.wind = 1 + W; state.show = 0.82 + 0.18 * Math.sin(clock * 1.9);
         state.pose = chain(move(x, sp.y, 0), turn('z', sp.pitch), turn('x', sp.roll));
         for (const k of KEYS) { hot[k] = (hot[k] || 0) + ((this.point === k ? 1 : 0) - (hot[k] || 0)) * (1 - Math.exp(-dt * 14)); kick[k] = (kick[k] || 0) * Math.exp(-dt * 2.6); air[k] = Math.max(0, (air[k] || 0) - dt * 1.35); }
         lit += ((this.point === 'lamp' || kick.lamp > 0.05 ? 1.7 : 1) - lit) * (1 - Math.exp(-dt * 6));
