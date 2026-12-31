@@ -50,7 +50,7 @@ h1, h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
 nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 header nav { position: absolute; z-index: 2; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(var(--side), env(safe-area-inset-right, 0px)) - 12px); gap: 0; }
 header nav a, #sound { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-header nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 4px rgba(3, 22, 32, 0.8)); }
+header nav svg { width: clamp(25px, 1.5vw, 36px); height: clamp(25px, 1.5vw, 36px); fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 4px rgba(3, 22, 32, 0.8)); }
 header nav span { position: absolute; top: calc(100% - 1px); left: 50%; transform: translateX(-50%); padding: 0.3em 0.6em 0.38em; background: rgba(9, 45, 56, 0.86); color: #fff; font-weight: 550; line-height: 1.2; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 header nav > :last-child span { left: auto; right: 0; transform: none; }
 header nav a:focus-visible span, #sound:focus-visible span { opacity: 1; }
@@ -70,7 +70,7 @@ header nav a:focus-visible span, #sound:focus-visible span { opacity: 1; }
 .dial .more[hidden], .dial button[hidden] { display: none; }
 .dial button { position: relative; display: flex; align-items: center; gap: 0.5em; height: 48px; padding: 0 0.8em 1px 0.6em; border: 0; background: none; color: #fff; font: 550 17px/1 'Schibsted Grotesk', system-ui, sans-serif; white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .dial .now { width: 48px; padding: 0; justify-content: center; }
-.dial .now svg { width: 30px; height: 30px; filter: drop-shadow(0 1px 5px rgba(3, 22, 32, 0.75)); }
+.dial .now svg { width: clamp(30px, 1.8vw, 42px); height: clamp(30px, 1.8vw, 42px); filter: drop-shadow(0 1px 5px rgba(3, 22, 32, 0.75)); }
 .dial .now span { position: absolute; left: calc(100% + 2px); padding: 0.36em 0.6em 0.44em; background: rgba(9, 45, 56, 0.86); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 .dial .more button { background: rgba(9, 45, 56, 0.86); }
 .dial .now:focus-visible span { opacity: 1; }
@@ -95,7 +95,7 @@ section { padding: 0 var(--side); }
 #prism { margin-top: 0; }
 .say p { margin: 0 0 0.85em; font-size: clamp(20px, 1.68vw, 31px); line-height: 1.5; letter-spacing: -0.012em; text-wrap: pretty; text-shadow: 0 0 18px rgba(2, 18, 24, 0.45); }
 .say b { font-weight: 650; }
-.say .do { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 1.6em 0 0; font-size: 16px; letter-spacing: 0; }
+.say .do { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 1.6em 0 0; font-size: clamp(16px, 1.05vw, 21px); letter-spacing: 0; }
 .do button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline 1px var(--soft); text-underline-offset: 0.18em; }
 .do button:hover { text-decoration-color: currentColor; }
 
@@ -172,3 +172,5 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
   td:empty { display: none; }
 }
 @media (max-aspect-ratio: 4/5) { header::before { background-image: url(../assets/surface-tall.webp); } }
+/* a phone on its side: the picture stays in view while the sentences scroll past it */
+@media (min-width: 821px) and (max-height: 600px) { .stage { position: sticky; top: 44px; } }

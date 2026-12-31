@@ -13,7 +13,12 @@ It opens on a boat at sea. Everything with a glowing edge can be pressed, and th
 - `js/sea.js`: the sea it floats on, drawn with WebGL2 (FFT waves, scattering sky, storm, night, reflections)
 - `js/sound.js`: its sound, made on the fly
 - `m/`: short clips and their first frames
+- `assets/surface.webp` and `surface-tall.webp`: the opening picture, shown first and kept where the sea can’t run. The numbers of its camera are in `PICTURE` in `js/deck.js`
 - `assets/`: whole films, photos and video covers
+
+It keeps an eye on its own speed. It draws fewer pixels on a slow machine, rests when nobody is moving, follows the reduced motion and data saver settings, and turns into a plain page with pictures where WebGL2 is missing or too slow.
+
+The outline icons at the top are from [Feather](https://feathericons.com), under the MIT licence.
 
 To add a moment, mark a word in `index.html` with `data-k="name"` and give `name` a clip, photo or video in the list at the top of `js/site.js`.
 
