@@ -927,6 +927,9 @@
     // Resolution follows the frame budget. 1 is the full sharpness of the screen.
     const cap = small ? 1.6e6 : 4.2e6;
     const q = { scale: opts.scale || 1, min: 0.58, lean: false };      // lean: fewer samples and a slower reflection, before giving up much sharpness
+    // What suited this machine last time is a good place to start.
+    const NOTE = 'sea-pace', keep = () => { try { localStorage.setItem(NOTE, JSON.stringify([q.scale, q.lean, screen.width])); } catch (e) { /* private window */ } };
+    if (!opts.fixedQuality) try { const [s, l, at] = JSON.parse(localStorage.getItem(NOTE)); if (at === screen.width && s >= q.min && s <= 1) { q.scale = s; q.lean = !!l; } } catch (e) { /* first visit */ }
     let R = null, w = 0, h = 0;
 
     let pending = null, sea = null;
@@ -1168,24 +1171,24 @@
     }
 
     // Drop resolution when frames run late. Try once to win it back, and stay put if that fails.
-    const lag = { n: 0, late: 0, calm: 0, tries: 0, skip: 50, sum: 0, even: 0, steps: 0, from: null, limit: 20, bad: 0 };     // the first frames compete with the page loading
+    const lag = { n: 0, late: 0, calm: 0, tries: 0, skip: 24, sum: 0, even: 0, steps: 0, from: null, limit: 20, bad: 0 };     // the first frames compete with the page loading
     function adapt(dt) {
       if (opts.fixedQuality || dt > 500 || lag.skip-- > 0) return;
       lag.n++; lag.sum += dt; if (dt > lag.limit) lag.late++; if (dt > 31 && dt < 36) lag.even++;
       if (lag.n < 40 && lag.sum < 900) return;
       const share = lag.late / lag.n, mean = lag.sum / lag.n, slow = mean > 32, even = lag.even / lag.n > 0.9; lag.n = lag.late = lag.sum = lag.even = 0;
       // Some browsers hold every page to 30 a second to save the battery. Fewer pixels won't help there, so give them back.
-      if (lag.limit === 20 && lag.steps > 1 && even) { [q.scale, q.lean] = lag.from; lag.limit = 42; lag.from = null; return; }
+      if (lag.limit === 20 && lag.steps > 1 && even) { [q.scale, q.lean] = lag.from; lag.limit = 42; lag.from = null; keep(); return; }
       if (share > 0.2 && (q.scale > q.min || !q.lean)) {
         lag.from = lag.from || [q.scale, q.lean]; lag.steps++; lag.calm = 0;
         if (q.scale < 1 && !q.lean) { q.lean = true; if (slow) q.scale = Math.max(q.min, q.scale * 0.8); }
         else q.scale = Math.max(q.min, q.scale * (slow ? 0.76 : 0.87));
-        return;
+        keep(); return;
       }
       lag.from = null; lag.steps = 0;
       // Too much for this machine even so: say it, and the page shows a picture instead.
       if (mean > 80) { if (++lag.bad > 3) api.failed = true; } else lag.bad = 0;
-      if (share < 0.05 && q.scale < 1 && lag.tries < 6 && ++lag.calm > 7) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; }
+      if (share < 0.05 && q.scale < 1 && lag.tries < 6 && ++lag.calm > 7) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; keep(); }
     }
 
     function common(P, cam, b, t, W = w, H = h) {
@@ -1334,7 +1337,7 @@
       const now = performance.now(), gap = now - last;
       const resting = state.cam[1] < -16 && seenY !== null && Math.abs(state.cam[1] - seenY) < 0.02;
       if (!force && gap < (resting ? 30 : 10.5)) { skipped = true; return true; }
-      if (!resting) adapt(skipped ? Math.min(gap, 16) : gap);
+      if (!resting && !state.easy) adapt(skipped ? Math.min(gap, 16) : gap);
       last = now; seenY = state.cam[1]; skipped = false;
       resize();
       draw(t);

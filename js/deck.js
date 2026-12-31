@@ -154,7 +154,7 @@
   let stirred = 0; for (const e of ['pointermove', 'pointerdown', 'wheel', 'scroll', 'keydown', 'touchmove']) addEventListener(e, () => { stirred = performance.now(); }, { passive: true });
   function frame(ms) {
     id = document.hidden ? 0 : requestAnimationFrame(frame);
-    if (ms - last < 30 && ms - stirred > (cam.y < -16 ? 400 : 9000)) return;
+    if (sea) { sea.state.easy = ms - stirred > (cam.y < -5 ? 700 : 9000); if (sea.state.easy && ms - last < 30) return; }
     const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); last = ms;
     const step = dt * (still ? 0.25 : 1); clock += step;
     const ease = 1 - Math.exp(-dt * 1.6), to = SEA[sky.sea];
@@ -210,7 +210,7 @@
   // Without WebGL, or on a machine that can't keep up, the opening picture stands in. The things on it still work.
   const PICTURE = [{ w: 1800, h: 900, cam: [0, 2.49, 7.4], pitch: -0.115 }, { w: 800, h: 1600, cam: [-0.12, 3.08, 13.33], pitch: -0.118 }];
   function lost() {
-    cancelAnimationFrame(id); id = 0; sea = rig = null; canvas.remove(); if (orb) orb.remove(); document.body.classList.add('no-boat');
+    cancelAnimationFrame(id); id = 0; sea = rig = null; canvas.remove(); if (orb) orb.remove(); document.body.classList.add('no-boat'); document.documentElement.classList.add('plain');
     if (!buttons.lamp) addThings();
     const pin = () => {
       const p = PICTURE[+matchMedia('(max-aspect-ratio: 4/5)').matches], w = top.clientWidth, h = top.offsetHeight, k = Math.max(w / p.w, h / p.h), c = Math.cos(p.pitch), t = Math.sin(p.pitch); W = innerWidth; H = h;

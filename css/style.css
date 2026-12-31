@@ -78,7 +78,7 @@ header nav a:focus-visible span, #sound:focus-visible span { opacity: 1; }
 .dial .now[aria-expanded='true'] span { opacity: 0; }
 @media (hover: hover) { .dial .now:hover { color: var(--light); } .dial .now:hover span { color: #fff; } .dial .more button:hover { background: var(--light); color: var(--on-light); } .dial .now[aria-expanded='false']:hover span { opacity: 1; } }
 .no-boat #controls { display: none; }
-.no-boat { background: linear-gradient(#0a3543, #062430 35%, var(--page)); }
+html.plain { background: linear-gradient(#0a3543, #062430 35%, var(--page)); }
 .no-boat header { cursor: auto; }
 .no-boat header::after { content: ''; position: absolute; inset: 72% 0 0; z-index: -1; background: linear-gradient(transparent, #0a3442); }
 .no-boat #open { height: 20vh; }
