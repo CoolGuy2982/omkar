@@ -41,7 +41,7 @@
     check: photo('media/check', 'Omkar holding a $10,000 check made out to CalcGPT'),
     second: photo('media/second', 'Omkar holding a 2nd place certificate at the Dream Learn Pitch finale'),
     crane: clip('crane', 'The page the paper cranes opened, with a crane that turns and the words So you’ve unfolded me'),
-    film: youtube('RINb7-2_pzs', 'crane', 'the video from the paper cranes', '2:28'),
+    film: youtube('RINb7-2_pzs', 'crane-film', 'the video from the paper cranes', '2:28'),
 
     talk: youtube('kZlaFQ9HnKc', 'talk', 'my AAPT talk', '11:11'),
     poster: photo('media/poster', 'Omkar beside a poster titled Students’ AI Literacy and Chatbot Preferences'),
