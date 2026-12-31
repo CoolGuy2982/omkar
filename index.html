@@ -14,9 +14,14 @@
   <meta property="og:description" content="I’m building Prism, a lamp that turns your desk into a computer.">
   <meta property="og:image" content="https://omkar.firley.net/assets/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.png" type="image/png" sizes="180x180">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/surface.webp" as="image" type="image/webp" media="(min-aspect-ratio: 4/5)">
+  <link rel="preload" href="assets/surface-tall.webp" as="image" type="image/webp" media="(max-aspect-ratio: 4/5)">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <noscript><style>#open { height: 0; } .stage, #controls, #sound, .do button { display: none !important; } .project { display: block; }</style></noscript>
 </head>
 <body>
   <canvas id="ocean" aria-hidden="true"></canvas>
@@ -25,12 +30,13 @@
   <!-- The surface. The boat is drawn in js/boat.js and everything on it that can be pressed is a button in js/deck.js. -->
   <header id="top">
     <h1 class="quiet">Omkar Mamidpalliwar</h1>
+    <!-- The four outline icons are from Feather, feathericons.com, under the MIT licence. -->
     <nav aria-label="Find me">
-      <a href="mailto:omkarmamid3145@gmail.com">Email</a>
-      <a href="https://github.com/CoolGuy2982">GitHub</a>
-      <a href="https://www.linkedin.com/in/omkarmamid">LinkedIn</a>
-      <a href="https://www.youtube.com/@omkarmamid">YouTube</a>
-      <button type="button" id="sound" aria-label="Sound of the sea" aria-pressed="false"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.6v4.8h3.1l4.6 3.9V5.7L7.1 9.6z"/><path class="wave" d="M15 9.2c1.5 1.7 1.5 3.9 0 5.6M17.8 6.6c3 3.2 3 7.6 0 10.8"/><path class="cut" d="M15.5 9.7l4.6 4.6M20.1 9.7l-4.6 4.6"/></svg></button>
+      <a href="mailto:omkarmamid3145@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span>Email</span></a>
+      <a href="https://github.com/CoolGuy2982"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg><span>GitHub</span></a>
+      <a href="https://www.linkedin.com/in/omkarmamid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg><span>LinkedIn</span></a>
+      <a href="https://www.youtube.com/@omkarmamid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/></svg><span>YouTube</span></a>
+      <button type="button" id="sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.6v4.8h3.1l4.6 3.9V5.7L7.1 9.6z"/><path class="wave" d="M15 9.2c1.5 1.7 1.5 3.9 0 5.6M17.8 6.6c3 3.2 3 7.6 0 10.8"/><path class="cut" d="M15.5 9.7l4.6 4.6M20.1 9.7l-4.6 4.6"/></svg><span>Sound of the sea</span></button>
     </nav>
     <div id="deck" role="group" aria-label="Things on the boat"></div>
     <div id="controls">
@@ -59,7 +65,7 @@
   <main>
     <!-- data-fathoms is how deep each section hangs. -->
     <!-- Each marked word plays its moment on the stage beside it. The list of moments is in js/site.js. -->
-    <section id="prism" data-fathoms="5">
+    <section class="project" id="prism" data-fathoms="5">
       <div class="say">
         <p>I’m Omkar Mamidpalliwar. I study computer science and AI at Purdue, and I’m building <b>Prism</b>, <span data-k="lamp">a lamp</span> that turns your desk into a computer. It <span data-k="piano">teaches piano</span>, <span data-k="math">checks your math</span>, <span data-k="cook">cooks with you</span>, <span data-k="record">plays records</span>, <span data-k="read">opens books</span> and <span data-k="hockey">keeps score</span>.</p>
         <p>In May 2026 it was <span data-k="box">a projector taped to a storage box</span>. Then it was <span data-k="shade">a lampshade over a table</span>. I cofounded it with Jonathan Solomon and built the hardware and software.</p>
@@ -68,7 +74,7 @@
       <figure class="stage"></figure>
     </section>
 
-    <section id="research" data-fathoms="7">
+    <section class="project" id="research" data-fathoms="7">
       <div class="say">
         <p>In Purdue’s CATALYST lab I study <b>how people learn physics with AI</b>. In 2026 I gave <span data-k="talk">a talk</span> at the AAPT Summer Meeting and brought <span data-k="poster">a poster</span>.</p>
         <p>We also built a practice exam site where you solve on a whiteboard and an AI grades your work. Hundreds of students have used it.</p>
@@ -77,7 +83,7 @@
       <figure class="stage"></figure>
     </section>
 
-    <section id="calcgpt" data-fathoms="10">
+    <section class="project" id="calcgpt" data-fathoms="10">
       <div class="say">
         <p><b>CalcGPT</b> is a math tutor that over 2,000 people have used. It works through problems on <span data-k="board">a whiteboard</span>, turns an idea into <span data-k="game">a game</span>, writes you <span data-k="quiz">a quiz</span>, <span data-k="graph">graphs in 3D</span> and reads <span data-k="paper">your notes</span> off paper.</p>
         <p>I started it in high school and run it with Nihar Bagkar. <span data-k="dlp">This video</span> got it into Dream Learn Pitch, where it took 2nd. In 2026 it won <span data-k="check">$10,000</span> at Purdue, and I made <span data-k="crane">a new video</span>.</p>
@@ -86,7 +92,7 @@
       <figure class="stage"></figure>
     </section>
 
-    <section id="saguaro" data-fathoms="13">
+    <section class="project" id="saguaro" data-fathoms="13">
       <div class="say">
         <p><b>Saguaro</b> is a Python library for AI that helps before you ask. It <span data-k="watch">watches</span> what’s happening, <span data-k="small">a small model</span> decides whether anything matters, <span data-k="large">a large one</span> takes the hard parts, and it <span data-k="notes">keeps notes</span> as it <span data-k="loop">goes</span>.</p>
         <p>I also fine-tuned Gemma 3n on sensor data, so the small model can run on the device itself.</p>
@@ -95,7 +101,7 @@
       <figure class="stage"></figure>
     </section>
 
-    <section id="before" data-fathoms="15">
+    <section class="project" id="before" data-fathoms="15">
       <div class="say">
         <p>In high school I cofounded <b>Firley</b> and led a team of 8. <span data-k="ecolens">EcoLens</span> looks at what you’re holding and tells you how to recycle it, or what to buy instead. MicroLens names the <span data-k="blood">cells</span> and <span data-k="tissue">tissue</span> under a microscope. We made that one with a pathology lab.</p>
         <p>I’ve also put an AI inside <span data-k="scorpion">a robot scorpion</span>, taken 3rd at a Purdue hackathon with <span data-k="proto">Proto</span>, and made <span data-k="saasy">SaaSy</span>, which tries to run a software business by itself.</p>

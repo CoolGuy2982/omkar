@@ -6,7 +6,8 @@
 (() => {
   'use strict';
 
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), hover = matchMedia('(hover: hover)');
+  const thrifty = !!(navigator.connection && navigator.connection.saveData);      // asked to spare their data: clips wait for a press
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
   const clip = (name, label) => ({ clip: `m/${name}`, label });
@@ -81,7 +82,7 @@
     constructor(section) {
       this.root = section.querySelector('.stage');
       this.words = [...section.querySelectorAll('[data-k]')].map((node, i) => ({ node, i, ...MOMENTS[node.dataset.k] }));
-      this.at = -1; this.seen = false; this.held = false; this.paused = still.matches; this.film = null; this.clock = 0; this.last = 0;
+      this.at = -1; this.seen = false; this.held = false; this.paused = still.matches || thrifty; this.film = null; this.clock = 0; this.last = 0;
 
       this.words.forEach(w => {
         wordButton(w.node, () => this.press(w));
@@ -131,23 +132,23 @@
       view.classList.add('now');
       w.node.classList.add('on'); w.node.setAttribute('aria-pressed', 'true');
       if (w.code) [...view.children].forEach((line, n) => line.classList.toggle('lit', w.code.includes(n)));
-      if (w.clip) { view.currentTime = 0; view.preload = 'auto'; }
+      if (w.clip) { view.currentTime = 0; if (!this.paused) view.preload = 'auto'; }
       this.root.classList.toggle('scrubs', !!w.clip);
       this.run();
-      if (this.seen) { const n = this.words[(i + 1) % this.words.length], v = this.build(n); if (n.clip) v.preload = 'auto'; }
+      if (this.seen && !this.paused) { const n = this.words[(i + 1) % this.words.length], v = this.build(n); if (n.clip) v.preload = 'auto'; }
     }
 
     // A press plays the moment even when motion is reduced. Pressing a video word opens the video.
     press(w) {
       if (w.youtube && this.at === w.i && !this.film) return this.watch(w);
       this.paused = false; this.show(w.i);
-      if (still.matches) this.once = true;
+      if (still.matches || thrifty) this.once = true;
     }
 
     run() {
       const w = this.words[this.at];
       if (!w || !w.clip) return;
-      if (this.seen && !this.paused && !this.film && !this.drag) w.view.play().catch(() => {}); else w.view.pause();
+      if (this.seen && !this.paused && !this.film && !this.drag) { const p = w.view.play(); if (p) p.then(() => { w.stuck = false; }, e => { if (e.name === 'NotAllowedError') w.stuck = true; }); } else w.view.pause();      // a phone saving power may refuse, and then the still picture takes its turn
     }
 
     done() {
@@ -162,7 +163,7 @@
       if (this.film) return;
       const w = this.words[this.at];
       let p;
-      if (w.clip) p = w.view.duration ? w.view.currentTime / w.view.duration : 0;
+      if (w.clip && !w.stuck) p = w.view.duration ? w.view.currentTime / w.view.duration : 0;
       else { if (!this.paused && !this.held) this.clock += dt; p = this.held || this.paused ? 1 : this.clock / HOLD; if (this.clock >= HOLD) return this.done(); }
       w.node.style.setProperty('--p', Math.min(1, p).toFixed(4));
       w.node.classList.toggle('full', p > 0.995);
@@ -272,17 +273,18 @@
       const full = r.width / r.height, pw = m.shape < full ? r.height * m.shape : r.width, ph = m.shape < full ? r.height : r.width / m.shape;
       Object.assign(m, { x: r.left, y: r.top, w: pw, h: ph, hem: wide ? Math.max(15, Math.min(24, r.width * 0.019)) : 11, thick: wide ? Math.max(13, r.width * 0.0135) : 9, line });
       if (!wide) m.x += (r.width - pw) / 2;
-      const at = [(pointer[0] - m.x) / pw, (pointer[1] - m.y) / ph], inside = at[0] > 0 && at[0] < 1 && at[1] > 0 && at[1] < 1 && matchMedia('(hover: hover)').matches && !film;
+      const at = [(pointer[0] - m.x) / pw, (pointer[1] - m.y) / ph], inside = at[0] > 0 && at[0] < 1 && at[1] > 0 && at[1] < 1 && hover.matches && !film;
       m.touch += ((inside && !still.matches ? 1 : 0) - m.touch) * ease(4); if (inside) m.point = [m.point[0] + (at[0] - m.point[0]) * ease(7), m.point[1] + (at[1] - m.point[1]) * ease(7)];
       m.a = on.tex; m.b = (m.from || on).tex; m.fitA = cover(on.whole, m.shape); m.fitB = cover((m.from || on).whole || (m.from || on).shape, m.shape);
       cloth.sail(m, wide ? line - 16 : m.x - m.hem - 7);
     });
   }
+  function plain() { cloth = null; document.body.classList.remove('hung'); sheet.remove(); }
   if (sheet && window.Cloth) {
     cloth = Cloth.create(sheet);
     if (cloth) {
       document.body.classList.add('hung');
-      sheet.addEventListener('webglcontextlost', () => { cloth = null; document.body.classList.remove('hung'); sheet.remove(); });
+      sheet.addEventListener('webglcontextlost', plain);
     }
   }
 
@@ -295,9 +297,19 @@
   }), { threshold: [0, 0.55] });
   stages.forEach(s => io.observe(s.root));
 
-  let looping = 0;
-  let before = 0;
-  function loop(now) { looping = requestAnimationFrame(loop); for (const s of stages) if (s.seen) s.tick(now); if (cloth) hang(now, Math.min(0.05, Math.max(0.001, (now - before) / 1000))); before = now; }
+  // Full pace while something is being moved, half of it while the cloth only sways.
+  let looping = 0, before = 0, stirred = 0, late = 0;
+  for (const e of ['scroll', 'wheel', 'pointermove', 'pointerdown', 'keydown', 'resize']) addEventListener(e, () => { stirred = performance.now(); }, { passive: true });
+  function loop(now) {
+    looping = requestAnimationFrame(loop);
+    const gap = now - before; if (gap < 30 && now - stirred > 900) return;
+    before = now;
+    for (const s of stages) if (s.seen) s.tick(now);
+    if (!cloth) return;
+    hang(now, Math.min(0.05, Math.max(0.001, gap / 1000)));
+    // a machine that can't manage it gets the plain page
+    late = laid && gap > 110 && gap < 900 ? late + 1 : Math.max(0, late - 0.5); if (late > 25 && !(window.Deck && Deck.live)) plain();
+  }
   const wake = () => { cancelAnimationFrame(looping); if (!document.hidden) loop(performance.now()); };
   document.addEventListener('visibilitychange', () => { wake(); stages.forEach(s => s.run()); });
   wake();

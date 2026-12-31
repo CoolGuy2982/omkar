@@ -105,7 +105,7 @@
   }`;
 
   function create(canvas) {
-    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
     if (!gl) return null;
     const NX = 56, NY = 34; let u, vao, strip, blank, w = 0, h = 0, dpr = 1;
     function start() {

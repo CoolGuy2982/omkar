@@ -18,7 +18,7 @@
     slate: ['CalcGPT', '#calcgpt', 'board'],
     cradle: ['Physics', '#research', 'talk'],
     cactus: ['Saguaro', '#saguaro', 'watch'],
-    bell: ['Bell', () => { const n = bells(); for (let i = 0; i < n; i++) setTimeout(() => { rig.ring(); wake(); if (window.OceanSound) OceanSound.bell(); }, Math.floor(i / 2) * 1500 + (i % 2) * 420); }],
+    bell: ['Bell', () => { const n = bells(); for (let i = 0; i < n; i++) setTimeout(() => { if (rig) { rig.ring(); wake(); } if (window.OceanSound) OceanSound.bell(); }, Math.floor(i / 2) * 1500 + (i % 2) * 420); }],
   };
   const SEA = [{ amp: 0.34, gloom: 0, rain: 0, bright: 1 }, { amp: 1.1, gloom: 0.12, rain: 0, bright: 1.05 }, { amp: 2, gloom: 0.92, rain: 1, bright: 1.75 }];
 
@@ -33,7 +33,7 @@
 
   let sea = null, rig = null, id = 0, last = 0, clock = 18, W = 1, H = 1;
   let drag = null, path = [], going = 0, orb = null;
-  const cam = { y: null, pitch: 0, dist: 9 }, orbit = { a: 0, v: 0 }, mouse = { x: 0, y: 0, sx: 0, sy: 0 }, ride = { y: 0 };
+  const cam = { y: null, pitch: 0, dist: 9, side: 0 }, orbit = { a: 0, v: 0 }, mouse = { x: 0, y: 0, sx: 0, sy: 0 }, ride = { y: 0 };
 
   ear.addEventListener('click', () => ear.setAttribute('aria-pressed', !!(window.OceanSound && OceanSound.toggle(Math.max(0, -cam.y)))));
 
@@ -60,30 +60,33 @@
     rig.hop(names[turn++ % names.length]);
   }, 1700);
   function press(k) {
-    rig.press(k); wake(); told = true;
-    if (!hover) { show(k); setTimeout(() => { if (rig.point === k) show(null); }, 1400); }
+    told = true; if (rig) { rig.press(k); wake(); }
+    if (!hover) { show(k); setTimeout(() => { if (pointed === k) show(null); }, 1400); }
     const [, go, word] = THINGS[k];
     if (typeof go === 'function') go(); else setTimeout(() => dive(go, word), still ? 0 : 420);
   }
-  function addThings() {
+  function addSun() {
     orb = document.createElement('button'); orb.type = 'button'; orb.id = 'orb'; orb.setAttribute('role', 'slider'); orb.setAttribute('aria-label', 'Time of day'); orb.setAttribute('aria-valuemin', -100); orb.setAttribute('aria-valuemax', 100); deck.append(orb);
     orb.addEventListener('pointerdown', e => { if (e.button) return; e.stopPropagation(); e.preventDefault(); orb.focus({ preventScroll: true }); orb.setPointerCapture(e.pointerId); orb.held = now.up >= 0 ? 1 : -1; });
     orb.addEventListener('pointermove', e => { if (orb.held) { lift(orb.held * elevation(e.clientY)); wake(); } });
     for (const k of ['pointerup', 'pointercancel']) orb.addEventListener(k, () => { orb.held = 0; });
     orb.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); lift(sky.up + d * 0.04); wake(); } });
     lift(sky.up);
+  }
+  function addThings() {
     for (const k in THINGS) {
       const b = document.createElement('button');
       const s = document.createElement('span'); s.textContent = THINGS[k][0];
       b.type = 'button'; b.className = 'thing'; b.append(s); deck.append(b); buttons[k] = b;
       b.addEventListener('click', () => { if (!drag || !drag.moved) press(k); });
       b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(k); });
-      b.addEventListener('pointerleave', () => { if (rig.point === k) show(null); });
+      b.addEventListener('pointerleave', () => { if (pointed === k) show(null); });
       b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(k); });
-      b.addEventListener('blur', () => { if (rig.point === k) show(null); });
+      b.addEventListener('blur', () => { if (pointed === k) show(null); });
     }
   }
-  function show(k) { if (k) told = true; rig.point = k; for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
+  let pointed = null;
+  function show(k) { if (k) told = true; pointed = k; if (rig) rig.point = k; for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
 
   // ---- how the sea is, and what time it is: an icon each, that opens to the other choices
   const dials = [...top.querySelectorAll('.dial')].map(el => ({ el, now: el.querySelector('.now'), more: el.querySelector('.more'), choices: [...el.querySelectorAll('.more button')] }));
@@ -112,7 +115,7 @@
 
   // ---- turn the boat by dragging, touch the water by moving
   const point = e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2; };
-  top.addEventListener('pointerdown', e => { if (e.button || e.target.closest('nav, #controls')) return; point(e); drag = { x: e.clientX, a: orbit.a, moved: false, id: e.pointerId, water: !e.target.closest('.thing') }; });
+  top.addEventListener('pointerdown', e => { if (e.button || !sea || e.target.closest('nav, #controls')) return; point(e); drag = { x: e.clientX, a: orbit.a, moved: false, id: e.pointerId, water: !e.target.closest('.thing') }; });
   addEventListener('pointermove', e => {
     point(e);
     if (!drag || e.pointerId !== drag.id) return;
@@ -128,7 +131,9 @@
   function measure() {
     W = innerWidth; H = top.offsetHeight;
     const at = el => el.getBoundingClientRect().top + scrollY, first = at(document.querySelector('#prism')), end = Math.max(first + H, document.documentElement.scrollHeight - innerHeight);
-    const asp = W / canvas.clientHeight, far = Math.max(7.4, 3.45 * 2 * sea.focal / asp), high = 1.75 + far * 0.10;
+    // On a tall screen, come closer and let her bow run out of the picture, so the things on deck stay big enough to press.
+    const asp = W / canvas.clientHeight, room = ramp(0.7, 1.2, asp), far = Math.max(7.4, mix(2.15, 3.45, room) * 2 * sea.focal / asp), high = 1.75 + far * 0.10;
+    cam.side = -0.12 * (1 - room);
     // Where the page is, then distance, height, and pitch, or null to keep the boat in view.
     // Look up at her keel, come level in open water, and only then does the work arrive.
     const level = first - H * 0.92;
@@ -145,8 +150,11 @@
     }
   }
 
+  // Left alone, or deep down where little moves, 30 pictures a second are plenty.
+  let stirred = 0; for (const e of ['pointermove', 'pointerdown', 'wheel', 'scroll', 'keydown', 'touchmove']) addEventListener(e, () => { stirred = performance.now(); }, { passive: true });
   function frame(ms) {
     id = document.hidden ? 0 : requestAnimationFrame(frame);
+    if (ms - last < 30 && ms - stirred > (cam.y < -16 ? 400 : 9000)) return;
     const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); last = ms;
     const step = dt * (still ? 0.25 : 1); clock += step;
     const ease = 1 - Math.exp(-dt * 1.6), to = SEA[sky.sea];
@@ -163,7 +171,7 @@
     if (cam.y === null) { cam.y = path[0][2]; cam.dist = path[0][1]; }
     const [d, y, p] = place(scrollY), go = still ? 1 : 1 - Math.exp(-dt * 8);
     cam.dist = mix(cam.dist, d, go); cam.y = mix(cam.y, y, go); cam.pitch = id && last && cam.set ? mix(cam.pitch, p, go) : p; cam.set = true;
-    const cx = x - Math.sin(swing) * cam.dist, cz = -Math.cos(swing) * cam.dist;
+    const aside = cam.side * hold(cam.y / 2, 0, 1), cx = x - Math.sin(swing) * cam.dist + Math.cos(swing) * aside, cz = -Math.cos(swing) * cam.dist - Math.sin(swing) * aside;
     let cy = cam.y;
     if (above) {
       // stay dry on a big sea
@@ -182,14 +190,14 @@
     if (window.OceanSound) OceanSound.setDepth(-cy);
     if (scrollY < H) follow(s);
   }
-  function wake() { if (!id && sea && !document.hidden) { last = performance.now(); id = requestAnimationFrame(frame); } }
+  function wake() { stirred = performance.now(); if (!id && sea && !document.hidden) { last = performance.now(); id = requestAnimationFrame(frame); } }
 
   // Lay each button over its thing.
   function follow(s) {
     const b = sea.basis(), w = canvas.clientWidth, h = canvas.clientHeight, off = scrollY;
     for (const k in buttons) {
       const v = rig.where(k).map((x, i) => x - s.cam[i]), dot = a => v[0] * a[0] + v[1] * a[1] + v[2] * a[2], z = dot(b.f), px = sea.focal * h / Math.max(z, 0.5), el = buttons[k], [, rx, ry] = Boat.things[k];
-      const x = w / 2 + dot(b.r) / z * sea.focal * h, y = h / 2 - dot(b.u) / z * sea.focal * h + off, X = Math.max(rx * px, 16), Y = Math.max(ry * px, 22);
+      const x = w / 2 + dot(b.r) / z * sea.focal * h, y = h / 2 - dot(b.u) / z * sea.focal * h + off, X = Math.ceil(Math.max(rx * px, 22) / 3) * 3, Y = Math.ceil(Math.max(ry * px, 24) / 3) * 3;
       el.style.width = `${(X * 2).toFixed(1)}px`; el.style.height = `${(Y * 2).toFixed(1)}px`;
       el.style.transform = `translate(${(x - X).toFixed(1)}px, ${(y - Y).toFixed(1)}px)`;
       el.style.visibility = z > 0.5 ? '' : 'hidden';
@@ -199,19 +207,32 @@
     orb.style.transform = `translate(${(w / 2 + on(b.r) / z * sea.focal * h).toFixed(1)}px, ${(h / 2 - on(b.u) / z * sea.focal * h + off).toFixed(1)}px)`;
   }
 
-  function lost() { cancelAnimationFrame(id); id = 0; sea = null; canvas.remove(); document.body.classList.add('no-boat'); }
+  // Without WebGL, or on a machine that can't keep up, the opening picture stands in. The things on it still work.
+  const PICTURE = [{ w: 1800, h: 900, cam: [0, 2.49, 7.4], pitch: -0.115 }, { w: 800, h: 1600, cam: [-0.12, 3.08, 13.33], pitch: -0.118 }];
+  function lost() {
+    cancelAnimationFrame(id); id = 0; sea = rig = null; canvas.remove(); if (orb) orb.remove(); document.body.classList.add('no-boat');
+    if (!buttons.lamp) addThings();
+    const pin = () => {
+      const p = PICTURE[+matchMedia('(max-aspect-ratio: 4/5)').matches], w = top.clientWidth, h = top.offsetHeight, k = Math.max(w / p.w, h / p.h), c = Math.cos(p.pitch), t = Math.sin(p.pitch); W = innerWidth; H = h;
+      for (const key in buttons) {
+        const [at, rx, ry] = Boat.things[key], v = [at[0] - p.cam[0], at[1] - p.cam[1], at[2] + p.cam[2]], z = v[1] * t + v[2] * c, s = 1.55 * p.h * k / z, el = buttons[key], X = Math.max(rx * s, 22), Y = Math.max(ry * s, 24);
+        Object.assign(el.style, { width: `${X * 2}px`, height: `${Y * 2}px`, visibility: '', transform: `translate(${w / 2 + v[0] * s - X}px, ${h / 2 - (v[1] * c - v[2] * t) * s - Y}px)` });
+      }
+    };
+    pin(); addEventListener('resize', pin);
+  }
 
   async function start() {
     const [shape] = await Promise.all([Boat.load('assets/boat.json').catch(() => null), Promise.race([Promise.all([500, 600, 800].map(w => document.fonts.load(`${w} 100px 'Schibsted Grotesk'`))), new Promise(r => setTimeout(r, 2500))]).catch(() => 0)]);
-    sea = shape && window.Ocean && Ocean.create(canvas, { boat: shape, paint: Boat.paint() });
+    try { sea = shape && window.Ocean && Ocean.create(canvas, { boat: shape, paint: Boat.paint() }); } catch (e) { sea = null; }
     if (!sea) return lost();
     rig = Boat.rig(shape.parts);
-    addThings(); measure();
+    addSun(); addThings(); measure();
     addEventListener('resize', measure); addEventListener('load', measure); document.fonts.ready.then(measure);
     new ResizeObserver(measure).observe(document.querySelector('main'));
     document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(id); id = 0; } else wake(); });
     wake();
   }
-  window.Deck = { get night() { return sea ? Math.max(sea.state.night, sea.state.gloom * 0.7) : 0; } };
+  window.Deck = { get live() { return !!sea; }, get night() { return sea ? Math.max(sea.state.night, sea.state.gloom * 0.7) : 0; } };
   start();
 })();

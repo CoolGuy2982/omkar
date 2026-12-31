@@ -14,13 +14,19 @@
   const chain = (...ms) => ms.reduce(mul);
   const apply = (m, p) => [0, 1, 2].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
 
-  async function load(src) {
-    const d = await (await fetch(src)).json(), bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
-    return unpack(d, bytes);
-  }
-  function unpack(d, bytes) {
-    const t = bytes(d.triangles);
-    return { low: d.low, high: d.high, parts: d.parts, verts: bytes(d.vertices), index: d.wide ? new Uint32Array(t) : Uint32Array.from(new Uint16Array(t)) };
+  async function load(src) { return unpack(await (await fetch(src)).json()); }
+  // The file is packed small, see the end of tools/boat.py. This lays it out the way the graphics card wants it.
+  function unpack(d) {
+    const raw = atob(d.data), n = d.vertices, m = d.triangles * 3, buf = new ArrayBuffer(n * 24), v = new DataView(buf); let at = 0;
+    const column = (bytes, put) => { let x = 0; for (let i = 0; i < n; i++) { let z = 0; for (let b = 0; b < bytes; b++) z |= raw.charCodeAt(at + b * n + i) << (8 * b); x += z & 1 ? -(z + 1 >> 1) : z >> 1; put(i * 24, x); } at += bytes * n; };
+    const step = put => { let x = 0; for (let i = 0; i < n; i++) { x = x + raw.charCodeAt(at + i) & 255; put(i * 24, x); } at += n; };
+    for (let k = 0; k < 3; k++) column(2, (o, x) => v.setUint16(o + k * 2, Math.round(x * 65535 / 16383), true));
+    for (let k = 0; k < 3; k++) step((o, x) => v.setUint8(o + 8 + k, x));
+    step((o, x) => v.setUint16(o + 6, x * 257, true));
+    for (let i = 0; i < n; i++) { const [r, g, b, kind] = d.kinds[raw.charCodeAt(at + i)], o = i * 24; v.setUint8(o + 11, kind); v.setUint8(o + 12, r); v.setUint8(o + 13, g); v.setUint8(o + 14, b); } at += n;
+    for (let k = 0; k < 2; k++) column(3, (o, x) => v.setFloat32(o + 16 + k * 4, x / 2048, true));
+    const index = new Uint16Array(m); for (let i = 0, top = 0; i < m; i++) { const c = raw.charCodeAt(at + i) | raw.charCodeAt(at + m + i) << 8; index[i] = top - c; if (!c) top++; }
+    return { low: d.low, high: d.high, parts: d.parts, verts: buf, index };
   }
 
   // Where things are painted, in a 2048 by 1024 picture. The same numbers are in the boat's shader.

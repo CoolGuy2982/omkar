@@ -464,9 +464,17 @@ key = np.c_[LV, np.round(LN * 60).astype(int)]; _, first, inv = np.unique(key, a
 vi, nn, tri = LV[first], LN[first], inv[TR].reshape(-1, 3); order = np.argsort(PRT[vi[tri[:, 0]]], kind='stable'); tri = tri[order]; tp = PRT[vi[tri[:, 0]]]
 swap = lambda a: a[:, [0, 2, 1]]                      # z up here, y up there
 pos = swap(V[vi]); lo, hi = pos.min(0), pos.max(0)
-rec = np.zeros(len(vi), dtype=[('p', '<u2', 3), ('ao', '<u2'), ('n', 'i1', 3), ('m', 'u1'), ('c', 'u1', 4), ('uv', '<f4', 2)])
-rec['p'] = np.round((pos - lo) / (hi - lo) * 65535); rec['ao'] = np.clip(ao[vi], 0, 1) * 65535; rec['n'] = np.round(swap(nn) * 127); rec['m'] = MAT[vi]; rec['c'][:, :3] = np.round(COL[vi] * 255); rec['uv'] = UV[vi]
 parts = {n: dict(start=int(np.argmax(tp == i)) * 3, count=int((tp == i).sum()) * 3, pivot=[PIVOT[n][0], PIVOT[n][2], PIVOT[n][1]]) for i, n in enumerate(PARTS)}
-out = dict(low=lo.tolist(), high=hi.tolist(), parts=parts, vertices=base64.b64encode(rec.tobytes()).decode(), triangles=base64.b64encode(tri.astype('<u4' if len(vi) > 65535 else '<u2').tobytes()).decode(), wide=bool(len(vi) > 65535))
-(HERE / 'assets/boat.json').write_text(json.dumps(out)); print(len(vi), 'vertices', len(tri), 'triangles', {k: v['count'] // 3 for k, v in parts.items()}, 'size', (HERE / 'assets/boat.json').stat().st_size, 'lo', lo, 'hi', hi)
+# Packed small: vertices in the order the triangles use them, each number as its step from the one before,
+# the low bytes of a column and then the high ones, so that the server's compression finds the repeats. js/boat.js unpacks it.
+flat = tri.reshape(-1); used, at = np.unique(flat, return_index=True); order = used[np.argsort(at)]; rank = np.empty(len(vi), int); rank[order] = np.arange(len(order)); flat = rank[flat]; vi = vi[order]
+def column(a, n): a = np.diff(np.asarray(a, int), prepend=0); a = np.where(a < 0, -2 * a - 1, 2 * a); return b''.join(((a >> (8 * b)) & 255).astype('u1').tobytes() for b in range(n))
+step = lambda a: (np.diff(np.asarray(a, int), prepend=0) & 255).astype('u1').tobytes()
+pq = np.round((pos[order] - lo) / (hi - lo) * 16383); nq = np.round(swap(nn[order]) * 127).astype(int); uq = np.round(UV[vi] * 2048).astype(int)
+kinds, kind = np.unique(np.c_[np.round(COL[vi] * 255), MAT[vi]].astype(int), axis=0, return_inverse=True); kind = kind.reshape(-1)
+newest = np.maximum.accumulate(flat); back = np.r_[0, newest[:-1] + 1] - flat                  # 0 is a new vertex, 1 the newest one, and so on
+data = b''.join([column(pq[:, k], 2) for k in range(3)] + [step(nq[:, k]) for k in range(3)] + [step(np.clip(ao[vi], 0, 1) * 255), kind.astype('u1').tobytes()] + [column(uq[:, k], 3) for k in range(2)] + [(back & 255).astype('u1').tobytes(), (back >> 8).astype('u1').tobytes()])
+assert len(kinds) < 256 and back.max() < 65536 and len(vi) < 65536
+out = dict(low=lo.tolist(), high=hi.tolist(), parts=parts, kinds=kinds.tolist(), vertices=len(vi), triangles=len(tri), data=base64.b64encode(data).decode())
+(HERE / 'assets/boat.json').write_text(json.dumps(out, separators=(',', ':'))); print(len(vi), 'vertices', len(tri), 'triangles', {k: v['count'] // 3 for k, v in parts.items()}, 'size', (HERE / 'assets/boat.json').stat().st_size, 'lo', lo, 'hi', hi)
 if '--blend' in sys.argv: cc = me.color_attributes.new('col', 'FLOAT_COLOR', 'POINT'); cc.data.foreach_set('color', np.c_[COL ** 2.2, np.ones(len(COL))].ravel()); bpy.ops.wm.save_as_mainfile(filepath='/tmp/boat.blend')
