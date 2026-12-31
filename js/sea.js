@@ -1168,14 +1168,14 @@
     }
 
     // Drop resolution when frames run late. Try once to win it back, and stay put if that fails.
-    const lag = { n: 0, late: 0, calm: 0, tries: 0, skip: 150 };     // the first frames compete with the page loading
+    const lag = { n: 0, late: 0, calm: 0, tries: 0, skip: 50, sum: 0 };     // the first frames compete with the page loading
     function adapt(dt) {
       if (opts.fixedQuality || dt > 120 || lag.skip-- > 0) return;
-      lag.n++; if (dt > 20) lag.late++;
-      if (lag.n < 40) return;
-      const share = lag.late / lag.n; lag.n = lag.late = 0;
-      if (share > 0.2 && q.scale < 1 && !q.lean) { q.lean = true; lag.calm = 0; }
-      else if (share > 0.2 && q.scale > q.min) { q.scale = Math.max(q.min, q.scale * 0.87); lag.calm = 0; }
+      lag.n++; lag.sum += dt; if (dt > 20) lag.late++;
+      if (lag.n < 40 && lag.sum < 900) return;
+      const share = lag.late / lag.n, slow = lag.sum / lag.n > 32; lag.n = lag.late = lag.sum = 0;
+      if (share > 0.2 && q.scale < 1 && !q.lean) { q.lean = true; if (slow) q.scale = Math.max(q.min, q.scale * 0.8); lag.calm = 0; }
+      else if (share > 0.2 && q.scale > q.min) { q.scale = Math.max(q.min, q.scale * (slow ? 0.76 : 0.87)); lag.calm = 0; }
       else if (share < 0.05 && q.scale < 1 && lag.tries < 6 && ++lag.calm > 7) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; }
     }
 
