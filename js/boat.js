@@ -82,18 +82,18 @@
     }
     const arc = (cx, cy, r, a0, a1, n = 6) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
     const Q = Math.PI / 2;
-    const ball = (r, color, mat, seg = 18) => spin(arc(0, 0, r, -Q, Q, 12).map(([a, b]) => [Math.max(0, a), b]), color, mat, seg);
-    const capsule = (r, h, color, mat, ribs) => spin([...arc(0, r, r, -Q, 0, 6), ...arc(0, h - r, r, 0, Q, 7)].map(([a, b]) => [Math.max(0, a), b]), color, mat, ribs ? 48 : 18, ribs);
+    const ball = (r, color, mat, seg = 18) => spin(arc(0, 0, r, -Q, Q, Math.ceil(seg * 0.55)).map(([a, b]) => [Math.max(0, a), b]), color, mat, seg);
+    const capsule = (r, h, color, mat, ribs) => spin([...arc(0, r, r, -Q, 0, 4), ...arc(0, h - r, r, 0, Q, 6)].map(([a, b]) => [Math.max(0, a), b]), color, mat, ribs ? 48 : 18, ribs);
     // a cylinder with soft edges
     const drum = (r, h, e, color, mat, seg) => spin([[0, 0], ...arc(r - e, e, e, -Q, 0, 4), ...arc(r - e, h - e, e, 0, Q, 4), [0, h]], color, mat, seg);
     // a box with soft edges, centred on its own middle
     function block(w, h, d, r, color, mat = 0) {
-      const half = [w / 2, h / 2, d / 2], S = [0, 0.08, 0.3, 0.62, 1];
+      const half = [w / 2, h / 2, d / 2], S = [0, 0.12, 0.46, 1];
       const line = H => [...S.map(s => -H + r * s), ...S.slice().reverse().map(s => H - r * s)];
       for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
         const a = (ax + 1) % 3, b = (ax + 2) % 3, la = line(half[a]), lb = line(half[b]);
-        sheet(9, 9, (u, v) => {
-          const p = [0, 0, 0]; p[ax] = sg * half[ax]; p[a] = la[Math.round(u * 9)] * sg; p[b] = lb[Math.round(v * 9)];
+        sheet(7, 7, (u, v) => {
+          const p = [0, 0, 0]; p[ax] = sg * half[ax]; p[a] = la[Math.round(u * 7)] * sg; p[b] = lb[Math.round(v * 7)];
           const q = p.map((x, i) => Math.max(-half[i] + r, Math.min(half[i] - r, x))), n = norm(sub(p, q));
           return q.map((x, i) => x + n[i] * r);
         }, color, mat);
@@ -153,7 +153,7 @@
         put(move(0, 0.56, 0), () => block(1.46, 1.20, 1.28, 0.20, C.cream));
         put(move(0, 0.10, 0), () => block(1.47, 0.20, 1.27, 0.05, C.teal));
         put(move(0.03, 1.17, 0), () => block(1.84, 0.19, 1.60, 0.092, C.roof));
-        const port = (x, y, z, ry, r) => put(chain(move(x, y, z), turn('y', ry), turn('x', Q)), () => { rod(circle(r, 28, (a, b) => [a, 0.02, b]), 0.045, C.brass, M.metal, 8, true); spin([[r, 0.008], [0, 0.03]], C.glass, M.window); });
+        const port = (x, y, z, ry, r) => put(chain(move(x, y, z), turn('y', ry), turn('x', Q)), () => { rod(circle(r, 24, (a, b) => [a, 0.02, b]), 0.045, C.brass, M.metal, 7, true); spin([[r, 0.008], [0, 0.03]], C.glass, M.window); });
         for (const z of [-1, 1]) port(0.36, 0.70, z * 0.635, z < 0 ? Math.PI : 0, 0.185);
         // front windows
         for (const z of [-0.29, 0.29]) put(chain(move(0.725, 0.74, z)), () => { block(0.05, 0.40, 0.44, 0.022, C.teal); put(move(0.018, 0, 0), () => block(0.03, 0.31, 0.35, 0.014, C.glass, M.window)); });
@@ -170,7 +170,7 @@
       const sag = (a, b, d, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return a.map((x, k) => lerp(x, b[k], t) - (k === 1 ? 4 * d * t * (1 - t) : 0)); });
       const lines = [sag([-0.08, 3.66, 0], [3.2, 1.62, 0], 0.26, 22), sag([-0.08, 3.66, 0], [-2.62, 1.18, 0], 0.22, 20)];
       lines.forEach(l => rod(l, 0.008, C.black, M.plain, 5));
-      lines.forEach(l => l.forEach((p, i) => { if (i % 2 === 1) glows.push(p[0], p[1] - 0.05, p[2], 0.55, 1.0, 0.72, 0.36); if (i % 2 === 1) put(move(p[0], p[1] - 0.05, p[2]), () => ball(0.052, C.bulb, M.bulb, 12)); }));
+      lines.forEach(l => l.forEach((p, i) => { if (i % 2 === 1) glows.push(p[0], p[1] - 0.05, p[2], 0.55, 1.0, 0.72, 0.36); if (i % 2 === 1) put(move(p[0], p[1] - 0.05, p[2]), () => ball(0.052, C.bulb, M.bulb, 10)); }));
 
       // ---- what the things stand on
       put(move(1.36, DECK, 0), () => {

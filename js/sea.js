@@ -531,8 +531,8 @@
     // sun, with a soft shadow
     float nl = dot(n, uSun), sh = 0.0;
     vec3 sp = vS.xyz * 0.5 + 0.5;
-    for (int i = 0; i < 9; i++) sh += texture(uShade, vec3(sp.xy + (vec2(i % 3, i / 3) - 1.0) * 0.0011, sp.z - 0.0016));
-    sh = sh / 9.0;
+    for (int i = 0; i < 4; i++) sh += texture(uShade, vec3(sp.xy + (vec2(i % 2, i / 2) - 0.5) * 0.0019, sp.z - 0.0016));
+    sh *= 0.25;
     vec3 sun = uSunCol * 0.21 * smoothstep(-0.08, 1.0, nl) * sh;
     // sky from above, sea from below, and a lift on the side facing you
     vec3 up = textureLod(uEnv, vec2(0.0, 0.85), 6.0).rgb, around = textureLod(uEnv, dirUV(normalize(vec3(n.x, max(n.y, 0.0) + 0.12, n.z))), 5.5).rgb;
@@ -761,7 +761,7 @@
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
     if (!gl) return null;
     const small = opts.small !== undefined ? opts.small : matchMedia('(max-width: 700px)').matches;
-    const NA = small ? 160 : 240, NR = small ? 240 : 330;       // mesh, angle by distance
+    const NA = small ? 140 : 200, NR = small ? 210 : 270;       // mesh, angle by distance
 
     // state.sun is the height of the sun in radians. 0.055 is about 4 degrees, a little right of centre.
     const az = 0.32;
@@ -777,7 +777,7 @@
     placeSun();
     // Resolution follows the frame budget. 1 is the full sharpness of the screen.
     const cap = small ? 1.6e6 : 4.2e6;
-    const q = { scale: opts.scale || 1, min: 0.45 };
+    const q = { scale: opts.scale || 1, min: 0.58 };
     let R = null, w = 0, h = 0;
 
     let pending = null, sea = null;
@@ -1019,7 +1019,7 @@
       if (lag.n < 40) return;
       const share = lag.late / lag.n; lag.n = lag.late = 0;
       if (share > 0.2 && q.scale > q.min) { q.scale = Math.max(q.min, q.scale * 0.87); lag.calm = 0; }
-      else if (share < 0.05 && q.scale < 1 && lag.tries < 4 && ++lag.calm > 12) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; }
+      else if (share < 0.05 && q.scale < 1 && lag.tries < 6 && ++lag.calm > 7) { q.scale = Math.min(1, q.scale / 0.87); lag.calm = 0; lag.tries++; }
     }
 
     function common(P, cam, b, t, W = w, H = h) {
@@ -1060,9 +1060,12 @@
       if (boat) {
         boatLayers();
         boat.shadeM = shadeMatrix(boat.at);
-        gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, null);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, R.boat.shadeF); gl.viewport(0, 0, SHADE, SHADE); gl.clear(gl.DEPTH_BUFFER_BIT);
-        boatPass('cast', cam, b, t, SHADE, SHADE);
+        // the boat hardly moves against its own shadow, so every third frame is enough
+        if ((R.boat.tick = (R.boat.tick || 0) + 1) % 3 === 1) {
+          gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, null);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, R.boat.shadeF); gl.viewport(0, 0, SHADE, SHADE); gl.clear(gl.DEPTH_BUFFER_BIT);
+          boatPass('cast', cam, b, t, SHADE, SHADE);
+        }
         gl.clearColor(0, 0, 0, 0);
         if (over) {
           gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null);
