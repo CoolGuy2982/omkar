@@ -5,7 +5,8 @@
 //   clip   a short silent loop                        { clip: 'path without .mp4', label }
 //   yt     a YouTube video, poster in assets          { yt: 'id', poster: 'path', label }
 //   img    a photo                                    { img: 'path', label, w, h }
-// Layouts: full (one wide piece), pair (wide + tall), two (side by side), three (grid of three)
+// Layouts: full (one wide piece), pair (wide + tall), two (side by side), two wide (side by side, 16 by 9),
+//          pair match (wide + a photo cut to the same height), three (grid of three)
 window.SITE = {
   blocks: [
     {
@@ -59,14 +60,23 @@ window.SITE = {
       ],
     },
     {
+      id: 'microlens', name: 'MicroLens',
+      text: 'AI that explains what’s under a microscope, made with help from a pathology lab.',
+      rows: [
+        ['pair match',
+          { img: 'assets/media/microlens-blood.webp', w: 1141, h: 548, label: 'MicroLens marking blood cells under a microscope and explaining red cells, white cells and platelets' },
+          { img: 'assets/media/microlens-tissue.webp', w: 480, h: 547, label: 'Stained tissue under a microscope with regions marked in red, blue and green' },
+        ],
+      ],
+    },
+    {
       id: 'more', name: 'More things I’ve made',
       rows: [
         ['two',
           { yt: 'sKg3Hx33xwo', poster: 'assets/media/scorpion.webp', label: 'How I put an AI inside my scorpion robot', caption: 'I put an AI inside my scorpion robot' },
           { img: 'assets/media/hackathon.webp', w: 1144, h: 746, label: 'Omkar and two teammates holding their hackathon prizes', caption: 'Proto, 3rd in the advanced track at Hello World', href: 'https://github.com/CoolGuy2982/Proto' },
         ],
-        ['three',
-          { img: 'assets/media/microlens.webp', w: 750, h: 563, label: 'A pink stained tissue sample seen in the MicroLens app', caption: 'MicroLens, AI for reading microscope slides' },
+        ['two wide',
           { yt: 'fHdqirWap00', poster: 'assets/media/rag.webp', label: 'How to do RAG with the Google AQA model', caption: 'A tutorial on RAG' },
           { img: 'assets/media/saasy.webp', w: 1200, h: 567, label: 'The SaaSy app in a chat about a new app idea', caption: 'SaaSy, which builds and runs a software business', href: 'https://github.com/CoolGuy2982/saasy-ai' },
         ],

@@ -93,6 +93,8 @@ figure video, figure img, figure iframe { display: block; width: 100%; height: a
 .media.two img, .media.two .yt, .media.three video { aspect-ratio: 4 / 3; }
 .media.three img, .media.three .yt { aspect-ratio: 16 / 9; }
 .media.pair figure:last-child img { aspect-ratio: 3 / 4; }
+.media.two.wide img, .media.two.wide .yt { aspect-ratio: 16 / 9; }
+.media.pair.match figure:last-child img { aspect-ratio: 480 / 547; }
 figure a.yt img, figure iframe.yt { height: 100%; }
 figcaption { margin-top: 8px; font-size: 14px; line-height: 1.4; color: var(--ink-3); }
 a.yt { position: relative; display: block; }
