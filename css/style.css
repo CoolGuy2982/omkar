@@ -60,17 +60,19 @@ header nav a { text-shadow: 0 0 12px rgba(6, 20, 28, 0.55); text-decoration-colo
 .thing span { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translate(-50%, 5px); padding: 0.2em 0.6em 0.28em; background: var(--light); color: var(--on-light); white-space: nowrap; font-size: clamp(17px, 1.35vw, 23px); font-weight: 650; line-height: 1.35; opacity: 0; transition: opacity 0.12s, transform 0.12s; pointer-events: none; }
 .thing.on span, .thing:focus-visible span { opacity: 1; transform: translate(-50%, 0); }
 .thing:focus-visible span { outline: 2px solid var(--ink); outline-offset: 2px; }
-#controls { position: absolute; z-index: 2; left: var(--side); top: 50%; display: grid; gap: 10px; transform: translateY(-50%); }
-.dial, .more { display: flex; align-items: center; gap: 6px; }
-.dial .more { margin-left: 4px; }
+#controls { position: absolute; z-index: 2; left: calc(var(--side) - 12px); top: 50%; display: grid; gap: 6px; transform: translateY(-50%); }
+.dial, .more { display: flex; align-items: center; gap: 4px; }
+.dial .more { margin-left: 2px; }
 .dial .more[hidden], .dial button[hidden] { display: none; }
-.dial button { position: relative; display: flex; align-items: center; gap: 0.5em; height: 48px; padding: 0 0.85em 1px 0.7em; border: 0; background: #fff; color: #0b2a36; font: 650 17px/1 'Schibsted Grotesk', system-ui, sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 3px 0 rgba(6, 34, 46, 0.42); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.dial button { position: relative; display: flex; align-items: center; gap: 0.5em; height: 48px; padding: 0 0.8em 1px 0.6em; border: 0; background: none; color: #fff; font: 550 17px/1 'Schibsted Grotesk', system-ui, sans-serif; white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .dial .now { width: 48px; padding: 0; justify-content: center; }
-.dial .now span { position: absolute; left: calc(100% + 10px); padding: 0.36em 0.6em 0.44em; background: rgba(9, 45, 56, 0.9); color: #fff; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.dial .now svg { width: 30px; height: 30px; filter: drop-shadow(0 1px 5px rgba(3, 22, 32, 0.75)); }
+.dial .now span { position: absolute; left: calc(100% + 2px); padding: 0.36em 0.6em 0.44em; background: rgba(9, 45, 56, 0.86); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.dial .more button { background: rgba(9, 45, 56, 0.86); }
 .dial .now:focus-visible span { opacity: 1; }
-.dial .now[aria-expanded='true'] { background: var(--light); color: var(--on-light); }
+.dial .now[aria-expanded='true'] { color: var(--light); }
 .dial .now[aria-expanded='true'] span { opacity: 0; }
-@media (hover: hover) { .dial button:hover { background: var(--light); color: var(--on-light); } .dial .now[aria-expanded='false']:hover span { opacity: 1; } }
+@media (hover: hover) { .dial .now:hover { color: var(--light); } .dial .now:hover span { color: #fff; } .dial .more button:hover { background: var(--light); color: var(--on-light); } .dial .now[aria-expanded='false']:hover span { opacity: 1; } }
 .no-boat #deck, .no-boat #controls, .no-boat #sound { display: none; }
 .no-boat #open { height: 20vh; }
 
