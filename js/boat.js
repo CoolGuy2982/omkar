@@ -277,7 +277,7 @@
       const m = w / 2; g.fillStyle = '#fbf1dc'; g.fillRect(0, 0, w, h);
       [['#4fb3a0', -2.45], ['#e0a13a', -2.05 + 0.62], ['#d9482f', -0.69 + 0.0]].forEach(([col, a], i) => { const s = Math.PI + 0.35 + i * 0.83; g.strokeStyle = col; g.lineWidth = 46; g.beginPath(); g.arc(m, m, 182, s, s + 0.77); g.stroke(); });
       g.strokeStyle = '#24343a'; g.lineWidth = 10; g.lineCap = 'round';
-      for (let i = 0; i < 3; i++) { const a = Math.PI + 0.735 + i * 0.83, x = m + 112 * Math.cos(a), y = m + 112 * Math.sin(a), k = 4 + i * 9; g.beginPath(); for (let j = 0; j <= 24; j++) g.lineTo(x - 30 + j * 2.5, y + Math.sin(j / 24 * 4 * Math.PI) * k); g.stroke(); }
+      for (let i = 0; i < 3; i++) { const a = Math.PI + 0.735 + i * 0.83, x = m + 112 * Math.cos(a), y = m + 112 * Math.sin(a), k = 3 + i * 9; g.beginPath(); for (let j = 0; j <= 24; j++) g.lineTo(x - 30 + j * 2.5, y + Math.sin(j / 24 * 2 * Math.PI) * k); g.stroke(); }
       g.fillStyle = '#24343a'; g.font = `700 54px ${face}`; g.textAlign = 'center'; g.fillText('SEA', m, 400);
     });
     return c;

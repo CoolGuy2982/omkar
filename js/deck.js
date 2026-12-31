@@ -12,17 +12,17 @@
 
   // what each thing is called, and where it leads
   const THINGS = {
-    cradle: ['Physics research', '#research'],
+    cradle: ['Physics research', '#research', 'talk'],
     needle: ['Change the sea', () => set('sea', SEAS[(SEAS.indexOf(picked.sea) + 1) % 3])],
     scorpion: ['Robot scorpion', '#before', 'scorpion'],
     funnel: ['Sound the horn', () => window.OceanSound && OceanSound.horn()],
-    board: ['CalcGPT', '#calcgpt'],
-    lamp: ['Prism', '#prism'],
-    cactus: ['Saguaro', '#saguaro'],
+    board: ['CalcGPT', '#calcgpt', 'board'],
+    lamp: ['Prism', '#prism', 'lamp'],
+    cactus: ['Saguaro', '#saguaro', 'watch'],
     anchor: ['Everything', '#all'],
   };
   const SEA = { calm: { amp: 0.34, gloom: 0, rain: 0, bright: 1 }, choppy: { amp: 1.1, gloom: 0.12, rain: 0, bright: 1.05 }, stormy: { amp: 2, gloom: 0.92, rain: 1, bright: 1.75 } };
-  const SKY = { afternoon: { sun: 0.5, exposure: 0.58, night: 0 }, sunset: { sun: 0.055, exposure: 0.62, night: 0 }, night: { sun: 0.17, exposure: 1.75, night: 1 } };
+  const SKY = { afternoon: { sun: 0.5, exposure: 0.58, night: 0 }, sunset: { sun: 0.055, exposure: 0.62, night: 0 }, night: { sun: 0.14, exposure: 1.75, night: 1 } };
   const SEAS = Object.keys(SEA);
 
   // It opens at the time of day it is where you are.
@@ -109,7 +109,7 @@
     W = innerWidth; H = top.offsetHeight;
     const first = document.querySelector('#prism').getBoundingClientRect().top + scrollY;
     bottom = Math.max(first + H, document.documentElement.scrollHeight - innerHeight);
-    const asp = W / canvas.clientHeight, far = Math.max(8.8, 3.45 * 2 * sea.focal / asp), high = 1.7 + far * 0.105;
+    const asp = W / canvas.clientHeight, far = Math.max(9.3, 3.45 * 2 * sea.focal / asp), high = 1.7 + far * 0.105;
     // where the page is, then distance, height, and pitch, or null to keep the boat in view
     path = [
       [0, far, high, null], [H * 0.42, mix(far, 6.4, 0.7), 0.75, null], [H * 0.74, 5.4, -0.30, 0.05], [H * 1.14, 4.0, -3.5, 0.72],
@@ -118,7 +118,7 @@
   }
   function place(y) {
     for (let i = 1; i < path.length; i++) if (y <= path[i][0] || i === path.length - 1) {
-      const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + 1.25 - cam.y, cam.dist) - 0.012 : p[3];
+      const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + 1.62 - cam.y, cam.dist) - 0.012 : p[3];
       return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(aim(a), aim(b), t)];
     }
   }

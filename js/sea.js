@@ -215,11 +215,11 @@
       // lower broken cloud, lit from the side by the low sun
       vec2 p = d.xz / (d.y + 0.035) * 0.052 + drift;
       float l = lod + max(0.0, log2(0.022 / ((d.y + 0.035) * (d.y + 0.035))));
-      float dn = cumulus(p, l, lod < 1.0 ? 1.0 : 0.0);
+      float dn = cumulus(p, l, lod < 1.0 && uGloom < 0.5 ? 1.0 : 0.0);
       if (dn > 0.0){
         vec2 sd = normalize(uSun.xz) * 0.010;
         float tau = 0.0;
-        for (int i = 1; i <= 4; i++) tau += cumulus(p + sd * float(i) * (0.6 + 0.3 * float(i)), l + 0.5, 0.0);
+        for (int i = 1; i <= (uGloom > 0.5 ? 1 : 4); i++) tau += cumulus(p + sd * float(i) * (0.6 + 0.3 * float(i)), l + 0.5, 0.0);
         float beam = exp(-tau * 1.05) + 0.16 * exp(-tau * 0.28);
         float phase = 0.55 * hg(mu, 0.62) + 0.45 * hg(mu, -0.15);
         vec3 amb = air(vec3(0.0, 1.0, 0.0)) * 0.85 + air(normalize(vec3(d.x, 0.10, d.z))) * 0.25;
@@ -537,7 +537,7 @@
     vec3 up = textureLod(uEnv, vec2(0.0, 0.85), 6.0).rgb, around = textureLod(uEnv, dirUV(normalize(vec3(n.x, max(n.y, 0.0) + 0.12, n.z))), 5.5).rgb;
     vec3 water = up * vec3(0.18, 0.50, 0.52);
     vec3 amb = mix(water, mix(around, up, 0.45) * 1.55, smoothstep(-0.9, 0.35, n.y));
-    amb += (up * vec3(1.35, 1.0, 0.78) + dot(uSunCol, vec3(0.012))) * (0.35 + 0.65 * max(dot(n, V), 0.0)) * 1.35;
+    amb += (up * vec3(1.35, 1.0, 0.78) + dot(uSunCol, vec3(0.012))) * (0.35 + 0.65 * max(dot(n, V), 0.0)) * (1.35 + 1.5 * uNight);
     float hem = mix(0.62, 1.0, smoothstep(0.0, 0.5, vL.y));
     vec3 c = alb * (sun + amb * hem);
     // the lamp's own light
@@ -550,7 +550,7 @@
     if (mat == 5.0) c = c * 0.35 + alb * env * 1.5; else c = mix(c, env, F * gloss);
     c += uSunCol * pow(max(dot(r, uSun), 0.0), mat == 5.0 ? 90.0 : 40.0) * sh * 0.10 * gloss;
     c += self;
-    c *= 1.0 + uHot * 0.35; c += alb * uHot * up * 0.8;
+    c *= 1.0 + uHot * 0.35; c += alb * uHot * up * 0.35;
     if (uFlip > -90.0){ o = vec4(c, 1.0); return; }
 
     vec3 v = vW - uCam; float t = length(v);
@@ -1048,7 +1048,7 @@
       const seen = cam[1] > -45;            // can the surface be seen at all?
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
       gl.bindVertexArray(R.vq);
-      if ([state.sun, state.night, state.gloom].join() !== sunAt) { placeSun(); gl.useProgram(R.P.air.p); gl.uniform3fv(R.P.air.u.uSun, sun); tri(R.airF, 256, 128); R.envAge = 1e9; }
+      if (R.envAge > 1 && [state.sun, state.night, state.gloom].join() !== sunAt) { placeSun(); gl.useProgram(R.P.air.p); gl.uniform3fv(R.P.air.u.uSun, sun); tri(R.airF, 256, 128); R.envAge = 1e9; }
       if (seen) {
         waves(t, dt); ripples(cam, b, dt);
         if (R.envAge++ > 10) { common(R.P.env, cam, b, t); tri(R.envF, 512, 128); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(R.T2, R.env); gl.generateMipmap(R.T2); R.envAge = 0; }
