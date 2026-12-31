@@ -54,19 +54,21 @@
 
   // Where each thing's name sits, and how far around it you can press. In metres: middle, half width, half height.
   const THINGS = {
-    lamp: [[-1.50, 1.12, -0.24], 0.32, 0.38], scorpion: [[-0.86, 1.02, -0.30], 0.32, 0.32], slate: [[-0.20, 1.06, -0.26], 0.33, 0.38],
+    lamp: [[-1.52, 1.22, -0.06], 0.33, 0.46], scorpion: [[-0.86, 1.02, -0.30], 0.32, 0.32], slate: [[-0.20, 1.06, -0.26], 0.33, 0.38],
     cradle: [[0.43, 1.04, -0.30], 0.29, 0.34], cactus: [[1.40, 1.36, -0.12], 0.32, 0.42], bell: [[0.80, 1.45, -0.16], 0.13, 0.17],
   };
 
   // Everything that moves: how the boat sits on the water, and what each part does.
   function rig(parts) {
     const at = [0, 0, 0], sp = { y: null, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0 }, spring = (x, v, goal, k, d, dt) => { v += ((goal - x) * k - v * d) * dt; return [x + v * dt, v]; };
-    const kick = {}, hot = {}, fly = { pennant: 0, storm: 0 }; let swing = 0, vs = 0, lit = 1, clock = 0, ding = 0, vd = 0, walk = 0, tick = 0, knock = 0;
+    const kick = {}, hot = {}, air = {}, fly = { pennant: 0, storm: 0 }; let swing = 0, vs = 0, lit = 1, clock = 0, ding = 0, vd = 0, walk = 0, tick = 0, knock = 0;
     const KEYS = Object.keys(THINGS), state = { at, level: 0, pose: I(), draws: [], lampAt: [0, 0, 0], lampCol: [0, 0, 0], warmAt: [0, 0, 0], warmCol: [0, 0, 0], lit: 1, wind: 1, glows: [] };
     const piv = n => parts[n].pivot;
     return {
       state, point: null, weather: 0,
       press(k) { kick[k] = 1; if (k === 'cradle') knock = 1; if (k === 'scorpion') walk = 1; },
+      // a small jump, so it is plain that a thing can be pressed
+      hop(k) { air[k] = 1; },
       ring() { vd += 5.5; kick.bell = 1; },
       // x is where along the sea the boat is, water(x, z) the height of the sea there
       update(x, dt, water, night) {
@@ -82,24 +84,25 @@
         sp.y = Math.max(gy - 0.25, Math.min(gy + 0.25, sp.y));
         at[0] = x; at[1] = sp.y; state.level = c; state.wind = 1 + W;
         state.pose = chain(move(x, sp.y, 0), turn('z', sp.pitch), turn('x', sp.roll));
-        for (const k of KEYS) { hot[k] = (hot[k] || 0) + ((this.point === k ? 1 : 0) - (hot[k] || 0)) * (1 - Math.exp(-dt * 14)); kick[k] = (kick[k] || 0) * Math.exp(-dt * 2.6); }
+        for (const k of KEYS) { hot[k] = (hot[k] || 0) + ((this.point === k ? 1 : 0) - (hot[k] || 0)) * (1 - Math.exp(-dt * 14)); kick[k] = (kick[k] || 0) * Math.exp(-dt * 2.6); air[k] = Math.max(0, (air[k] || 0) - dt * 1.35); }
         lit += ((this.point === 'lamp' || kick.lamp > 0.05 ? 1.7 : 1) - lit) * (1 - Math.exp(-dt * 6));
         tick += dt; knock *= Math.exp(-dt * 0.5); walk = Math.max(0, walk - dt * 0.45);
         for (const [k, on] of [['pennant', W === 1], ['storm', W === 2]]) fly[k] += ((on ? 1 : 0) - fly[k]) * (1 - Math.exp(-dt * 2.4));
         const D = state.draws; D.length = 0;
         const add = (part, m, h, tint, fine) => D.push({ part, m: m || I(), hot: h || 0, tint: tint || [1, 1, 1], fine: !!fine });
         const about = (p, ...ms) => chain(move(...p), ...ms, move(-p[0], -p[1], -p[2]));
+        const up = k => move(0, 0.03 * hot[k] + 0.10 * Math.abs(Math.sin(air[k] * Math.PI * 2)) * air[k], 0);
         const wob = (k, f = 20) => Math.sin(clock * f) * (kick[k] || 0), yaw = Math.sin(clock * 0.43) * 0.018 * (1 + W) + sp.vr * 0.05, boom = about(piv('main'), turn('y', yaw));
         add('hull'); add('main', boom); add('jib'); add('rudder', about(piv('rudder'), turn('y', Math.sin(clock * 0.6) * 0.07 - sp.vp * 0.2))); add('gear', null, 0, null, true); add('sheet', null, 0, null, true);
         add('burgee');
         for (const k of ['pennant', 'storm']) if (fly[k] > 0.02) add(k, chain(move(0, (fly[k] - 1) * 2.6, 0), about([piv(k)[0], 3.85, piv(k)[2]], size(Math.min(1, fly[k] * 1.4)))));
-        add('desk', null, hot.lamp); add('lamp', about(piv('lamp'), turn('y', wob('lamp', 9) * 0.25)), hot.lamp);
-        add('slate', about([piv('slate')[0], piv('slate')[1] - 0.24, piv('slate')[2]], turn('x', swing * 0.25 + wob('slate') * 0.10), turn('z', wob('slate', 17) * 0.05)), hot.slate);
-        add('cactus', about(piv('cactus'), turn('z', swing * 0.10 + wob('cactus') * 0.10), size(1, 1 + 0.05 * hot.cactus + 0.07 * wob('cactus', 15), 1)), hot.cactus);
+        add('desk', null, hot.lamp); add('lamp', about(piv('lamp'), up('lamp'), turn('y', wob('lamp', 9) * 0.25)), hot.lamp);
+        add('slate', about([piv('slate')[0], piv('slate')[1] - 0.24, piv('slate')[2]], up('slate'), turn('x', swing * 0.25 + wob('slate') * 0.10), turn('z', wob('slate', 17) * 0.05)), hot.slate);
+        add('cactus', about(piv('cactus'), up('cactus'), turn('z', swing * 0.10 + wob('cactus') * 0.10), size(1, 1 + 0.05 * hot.cactus + 0.07 * wob('cactus', 15), 1)), hot.cactus);
         // the end balls take turns, as they do
-        const beat = Math.sin(tick * 4.4), far = 0.42 + 0.35 * knock; add('ballM', null, hot.cradle); add('ballL', about(piv('ballL'), turn('z', -Math.max(0, beat) * far)), hot.cradle); add('ballR', about(piv('ballR'), turn('z', Math.max(0, -beat) * far)), hot.cradle);
+        const beat = Math.sin(tick * 4.4), far = 0.42 + 0.35 * knock; add('ballM', up('cradle'), hot.cradle); add('ballL', about(piv('ballL'), up('cradle'), turn('z', -Math.max(0, beat) * far)), hot.cradle); add('ballR', about(piv('ballR'), up('cradle'), turn('z', Math.max(0, -beat) * far)), hot.cradle);
         const go = Math.sin(Math.min(1, walk) * Math.PI) * 0.09;
-        add('scorpion', chain(move(go, Math.abs(Math.sin(clock * 30)) * 0.012 * (walk > 0 ? 1 : 0), -Math.abs(go) * 0.03), about(piv('scorpion'), turn('y', Math.sin(clock * 0.8) * 0.05 + (walk > 0 ? Math.sin(clock * 26) * 0.05 : 0)), size(1 + 0.05 * hot.scorpion))), hot.scorpion);
+        add('scorpion', chain(up('scorpion'), move(go, Math.abs(Math.sin(clock * 30)) * 0.012 * (walk > 0 ? 1 : 0), -Math.abs(go) * 0.03), about(piv('scorpion'), turn('y', Math.sin(clock * 0.8) * 0.05 + (walk > 0 ? Math.sin(clock * 26) * 0.05 : 0)), size(1 + 0.05 * hot.scorpion))), hot.scorpion);
         add('bell', about(piv('bell'), turn('z', ding)), hot.bell); add('clapper', about(piv('clapper'), turn('z', ding * 1.7 - vd * 0.02)), hot.bell, null, true);
         // lamps for the dark: one under the boom to see by, and the same warnings in lights
         const dark = night, on = (part, p, scale, tint) => { const q = piv(part); add(part, chain(move(...p), turn('z', -sp.pitch + swing), size(scale), move(-q[0], -q[1], -q[2])), 0, tint); };
@@ -107,7 +110,7 @@
         const under = [-0.55, 1.66, 0.10]; on('lightA', under, 1.15, [1.9 * dark + 0.12, 1.15 * dark + 0.1, 0.5 * dark + 0.08]); glow(under, 1.5, [1.0, 0.62, 0.26]);
         const RED = [1.5, 0.10, 0.05], WHITE = [1.5, 1.25, 0.95], sig = [null, [RED, WHITE], [RED, RED]][W];
         if (dark > 0.3 && sig) sig.forEach((col, i) => { const p = [0.66, 3.74 - i * 0.30, -0.10]; on(i ? 'lightB' : 'lightA', p, 1.15, col.map(v => v * dark * 1.5)); glow(p, 1.1, col); });
-        const lens = [-1.50, 1.20, -0.32]; glow(lens, 0.55, [0.25, 0.95, 0.7]);
+        const lens = [-1.576, 1.388, 0.151]; glow(lens, 0.36, [0.55, 0.80, 1.0]);
         state.lampAt = apply(state.pose, lens); const g = (0.30 + 0.9 * night) * lit; state.lampCol = [0.42 * g, 0.94 * g, 0.77 * g]; state.lit = lit;
         state.warmAt = apply(state.pose, under); state.warmCol = [1.0 * dark, 0.56 * dark, 0.22 * dark];
         return state;

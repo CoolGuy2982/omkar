@@ -22,7 +22,7 @@ def srgb(h): return tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 C = {k: srgb(v) for k, v in dict(
     cream='#efe4cc', larch='#b9783f', oak='#9a6234', dark='#6d4122', pale='#cf9a5b', hemp='#c9aa77', tarred='#4a3626', tan='#a9502c',
     brass='#d8a640', iron='#2b2f31', lead='#6f7678', black='#17191a', red='#c8321f', green='#4f8f4a', pot='#b9623a', pink='#f08aa6',
-    mint='#6cf0c4', steel='#c9d1d6', yellow='#e3b322', copper='#b5683c', slate='#2a3433', ash='#e0c08c').items()}
+    mint='#6cf0c4', steel='#c9d1d6', matte='#30373a', mesh='#2f3638', lens='#16222b', glow='#a9d4ff', yellow='#e3b322', copper='#b5683c', slate='#2a3433', ash='#e0c08c').items()}
 
 # ---------------------------------------------------------------- collecting pieces
 P = dict(v=[], uv=[], c=[], m=[], p=[]); F = []; PARTS = []; PIVOT = {}; count = 0; part_now = 'hull'
@@ -317,17 +317,48 @@ def crate(M, w, d, h):
     for i in range(4): block(w + .02, d / 4 - .005 + .006, .018, C['pale'], WOOD, .004, M @ T(0, d * ((i + .5) / 4 - .5), h + .004))
     for sx in (-1, 1): block(.045, .014, h, C['oak'], WOOD, .003, M @ T(sx * (w / 2 - .026), -d / 2 - .014, h / 2), grain='z')
 # Prism over a desk, with its light on the desk top
-part('desk', (-1.52, -.30, 1.0)); DK = stand(-1.52); TP = DK @ T(0, -.02, .235) @ R('x', 34)
+part('desk', (-1.52, -.38, 1.0)); DK = stand(-1.52, -.38); TP = DK @ T(0, -.02, .235) @ R('x', 34)
 for sx in (-1, 1): block(.034, .036, .27, C['oak'], WOOD, .005, DK @ T(sx * .235, .12, .135), grain='z'); block(.034, .036, .12, C['oak'], WOOD, .005, DK @ T(sx * .235, -.16, .06), grain='z'); block(.028, .30, .03, C['oak'], WOOD, .004, DK @ T(sx * .235, -.02, .06), grain='y')
 block(.58, .40, .026, C['larch'], WOOD, .006, TP)
 grid(lambda i, j: (-.275 + .55 * i, -.185 + .37 * j, .0145), 1, 1, C['larch'], ART, lambda i, j: (6 + i * .9999, j), M=TP, toward=(0, 0, 1))
-part('lamp', (-1.52, .02, 1.0)); LP = DK @ T(.20, .20, 0)
-spin([(0, 0), (.095, 0), *arc(.092, .010, .010, -90, 90, 4), (.02, .024), (.014, .04)], C['black'], IRON, 28, LP)
-tube([(0, 0, .02), (0, 0, .40), (-.012, -.01, .52), (-.06, -.05, .60), (-.12, -.10, .625)], .0125, C['black'], IRON, 10, M=LP)
-HD = LP @ T(-.19, -.17, .565) @ R('x', -16) @ R('y', 10) @ Matrix.Diagonal((1.12, .90, 1, 1))
-spin([(.0, .150), (.070, .150), *arc(.078, .134, .016, 90, 0, 5), (.096, -.10), *arc(.088, -.108, .008, 0, -90, 3), (.082, -.112), (.080, -.095), (0, -.095)], C['black'], IRON, 40, HD)
-spin([(0, -.128), (.018, -.122), (.030, -.108), (.032, -.095)], C['mint'], GLASS, 20, HD)
-for i in range(3): tube([(.090 * math.cos(a), .090 * math.sin(a), z) for a, z in [(math.radians(-62 + i * 9), z) for z in np.linspace(-.02, .10, 6)]], .0032, C['lead'], IRON, 4, M=HD)
+part('lamp', (-1.52, .30, 1.0)); LP = stand(-1.52, .24)
+# The head is the one that was built and filmed: 8.4 inches across, 4.9 deep and 8.1 long, in millimetres here.
+# x runs to the lens, y across towards the camera, z through the thickness.
+def outline(inset, x, n=40):
+    r = 62.4 - inset; return [(x, 57.6 + r * math.cos(a), r * math.sin(a)) for a in np.linspace(-math.pi / 2, math.pi / 2, n)] + [(x, -30 + r * math.cos(a), r * math.sin(a)) for a in np.linspace(math.pi / 2, 3 * math.pi / 2, n)]
+def loft(rings):
+    me = bpy.data.meshes.new('l'); n = len(rings[0]); f = [[a * n + i, a * n + (i + 1) % n, (a + 1) * n + (i + 1) % n, (a + 1) * n + i] for a in range(len(rings) - 1) for i in range(n)] + [list(range(n))[::-1], [(len(rings) - 1) * n + i for i in range(n)]]
+    me.from_pydata([v for r in rings for v in r], [], f); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new('l', me); bpy.context.collection.objects.link(ob); return ob
+def cut(ob, *tools):
+    for t in tools:
+        m = ob.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = t
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); V = [v.co[:] for v in me.vertices]; F_ = [list(p.vertices) for p in me.polygons]
+    for o in (ob, *tools): bpy.data.objects.remove(o)
+    return V, F_
+def pill(x0, x1, y, w, z0, z1, n=6):                   # a slot running along the head
+    r = w / 2; P_ = [(x1 - r + r * math.cos(a), y + r * math.sin(a)) for a in np.linspace(-math.pi / 2, math.pi / 2, n)] + [(x0 + r + r * math.cos(a), y + r * math.sin(a)) for a in np.linspace(math.pi / 2, 3 * math.pi / 2, n)]
+    return loft([[(a, b, z) for a, b in P_] for z in (z0, z1)])
+def disc(y, r, x0, x1, n=48): return loft([[(x, y + r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)] for x in (x0, x1)])
+def slab(x0, x1, y0, y1, z0, z1): return loft([[(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)] for x in (x0, x1)])
+BX, RX = -55, 151
+head = loft([outline(5, BX), outline(1.5, BX + 1.5), outline(0, BX + 5), outline(0, RX - 2), outline(1.2, RX - .6), outline(3, RX)])
+slots = [pill(-55 + 15.2 + 21 * i - 9, -55 + 15.2 + 21 * i + 9, y, 3.5, 55, 70) for i in range(8) for y in (22, 32, 42)] + [pill(118, 144, y, 3.5, 40, 70) for y in (55, 62, 69)]
+HV, HF = cut(head, loft([outline(4, RX - 5), outline(4, RX + 5)]), disc(0, 43, RX - 40, RX + 5), slab(RX - 16, RX + 5, 52, 74, -43, 43), *slots)
+TL = 56
+HD = LP @ T(0, .02, .68) @ R('z', -16) @ Matrix(((0, 1, 0, 0), (-math.sin(math.radians(TL)), 0, -math.cos(math.radians(TL)), 0), (-math.cos(math.radians(TL)), 0, math.sin(math.radians(TL)), 0), (0, 0, 0, 1))) @ Matrix.Scale(.00172, 4) @ T(-55, -14, 0)
+add(HV, HF, [(0, 0)] * len(HV), C['matte'], IRON, HD)
+AX = HD @ Matrix.Rotation(math.pi / 2, 4, 'Y')          # turned pieces along the lens
+spin([(0, 128), (42.6, 128)], C['mesh'], IRON, 48, AX)
+for r in range(20, 42, 4): tube([(r * math.cos(a), r * math.sin(a), 128.6) for a in np.linspace(0, 6.283, 40, endpoint=False)], .8, C['black'], IRON, 4, True, AX)
+spin([(17.5, 128), (17.5, 136), (14.8, 137.5), (14.8, 131)], C['black'], IRON, 32, AX)
+spin([(0, 139), (8, 137.6), (14.6, 132)], C['glow'], GLASS, 28, AX)
+tube([(40.2 * math.cos(a), 40.2 * math.sin(a), 141) for a in np.radians(np.linspace(190, 296, 20))], 1.6, C['cream'], PAINT, 5, M=AX)
+for z in (-27.6, 0, 27.6): spin([(0, 142), (5.4, 141.2), (6.6, 139), (6.6, 135)], C['lens'], IRON, 20, HD @ T(0, 62, z) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
+# the ball head on its back, with the red ring, and the stand
+bk = np.array((HD @ Vector((84, -6, -62)))[:]); IL = np.array(LP.inverted() @ Vector(bk)); pz = IL[2] - .10
+ball(.030, C['black'], IRON, 18, T(*(bk + np.array([0, .030, -.012])))); PB = LP @ T(IL[0], IL[1] + .035, 0)
+tube([tuple(bk), tuple(bk + np.array([0, .035, -.020]))], .017, C['black'], IRON, 12)
+spin([(0, pz + .075), (.026, pz + .065), (.028, pz + .010), (.028, pz + .004)], C['black'], IRON, 22, PB); spin([(.0285, pz + .004), (.0285, pz - .004)], C['red'], PAINT, 22, PB); spin([(.028, pz - .004), (.028, pz - .05), (.019, pz - .06), (.018, .02), (.09, .014), (.095, 0)], C['black'], IRON, 26, PB)
 # the robot scorpion on its crate
 part('gear'); crate(stand(-.86), .52, .30, .20)
 # CalcGPT, a chalkboard on an easel
@@ -416,7 +447,7 @@ for f in (0, 1): grid(lambda i, j: (MX - .008 - i / 10 * .34, .001 * f, TOP + .2
 V = np.concatenate(P['v']); UV = np.concatenate(P['uv']); COL = np.concatenate(P['c']); MAT = np.concatenate(P['m']); PRT = np.concatenate(P['p'])
 me = bpy.data.meshes.new('boat'); me.from_pydata(V.tolist(), [], F); me.validate(verbose=False)
 ob = bpy.data.objects.new('boat', me); bpy.context.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
-me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(42))
+me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(TL))
 ao = np.ones(len(V))
 if '--fast' not in sys.argv:
     me.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT'); me.color_attributes.active_color = me.color_attributes['ao']

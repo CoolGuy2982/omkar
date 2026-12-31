@@ -57,9 +57,14 @@ header nav a { text-shadow: 0 0 12px rgba(6, 20, 28, 0.55); text-decoration-colo
 #orb:active { cursor: grabbing; }
 .thing { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .thing:focus-visible { outline: 0; }
-.thing span { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 4px); padding: 0.1em 0.42em 0.18em; background: rgba(9, 45, 56, 0.86); color: #fff; white-space: nowrap; font-size: clamp(15px, 1.12vw, 20px); font-weight: 550; line-height: 1.35; }
+.thing span { --stalk: 9px; position: absolute; left: 50%; bottom: calc(100% - 4px + var(--stalk)); transform: translateX(-50%); display: flex; align-items: center; gap: 0.36em; padding: 0.2em 0.6em 0.28em; background: #fff; color: #0b2a36; white-space: nowrap; font-size: clamp(16px, 1.2vw, 21px); font-weight: 650; line-height: 1.35; box-shadow: 0 3px 0 rgba(6, 34, 46, 0.42); transition: translate 0.16s, background 0.16s; }
+.thing span::after { content: ''; position: absolute; left: 50%; top: 100%; width: 14px; height: var(--stalk); translate: -50% 0; background: inherit; clip-path: polygon(0 0, 100% 0, calc(50% + 1.2px) 8px, calc(50% + 1.2px) 100%, calc(50% - 1.2px) 100%, calc(50% - 1.2px) 8px); }
+.thing span svg { width: 0.72em; height: 0.72em; margin-top: 0.12em; fill: none; stroke: currentColor; stroke-width: 2; }
 .thing span:empty { display: none; }
-.thing.on span, .thing:focus-visible span { background: var(--light); color: var(--on-light); }
+.thing.on span, .thing:focus-visible span { background: var(--light); translate: 0 -4px; }
+.thing:active span { translate: 0 2px; }
+.thing.hop span { animation: hop 0.74s; }
+@keyframes hop { 0%, 100% { translate: 0 0; } 25% { translate: 0 -10px; } 50% { translate: 0 0; } 72% { translate: 0 -4px; } }
 .thing:focus-visible span { outline: 2px solid var(--ink); outline-offset: 2px; }
 #controls { position: absolute; z-index: 2; left: var(--side); right: var(--side); bottom: max(20px, env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; gap: 28px; pointer-events: none; }
 #controls div { display: flex; gap: 3px; pointer-events: auto; }
@@ -146,7 +151,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
   #controls { gap: 10px; left: 8px; right: 8px; }
   #controls div { flex: 1; max-width: 210px; }
   #controls button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 54px; padding: 4px 0 5px; font-size: 13px; }
-  .thing span { font-size: 13.5px; padding-inline: 0.36em; }
+  .thing span { font-size: 14px; padding: 0.22em 0.5em 0.3em; gap: 0.28em; }
   .stage > img { object-position: 50% 50%; }
   .say p { font-size: 21px; }
   .w { padding-block: 0.14em 0.18em; }

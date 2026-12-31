@@ -51,9 +51,16 @@
   document.querySelector('[data-up]').addEventListener('click', e => { e.preventDefault(); dive('#top'); });
 
   // ---- the things
-  const buttons = {};
+  const buttons = {}, spots = {}, names = Object.keys(THINGS).filter(k => THINGS[k][0]);
+  // Until you have tried one, they take turns making a small jump.
+  let told = still, turn = 0;
+  setInterval(() => {
+    if (told || !rig || !id || scrollY > H * 0.3) return;
+    const k = names[turn++ % names.length], b = buttons[k];
+    rig.hop(k); b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop');
+  }, 1700);
   function press(k) {
-    rig.press(k); wake();
+    rig.press(k); wake(); told = true;
     const [, go, word] = THINGS[k];
     if (typeof go === 'function') go(); else setTimeout(() => dive(go, word), still ? 0 : 420);
   }
@@ -66,7 +73,7 @@
     lift(sky.up);
     for (const k in THINGS) {
       const b = document.createElement('button');
-      const s = document.createElement('span'); s.textContent = THINGS[k][0]; if (!THINGS[k][0]) b.setAttribute('aria-label', 'Ring the bell');
+      const s = document.createElement('span'); s.textContent = THINGS[k][0]; if (THINGS[k][0]) s.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v8M2.5 6.5 6 10l3.5-3.5"/></svg>'); if (!THINGS[k][0]) b.setAttribute('aria-label', 'Ring the bell');
       b.type = 'button'; b.className = 'thing'; b.append(s); deck.append(b); buttons[k] = b;
       b.addEventListener('click', () => { if (!drag || !drag.moved) press(k); });
       b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(k); });
@@ -75,7 +82,7 @@
       b.addEventListener('blur', () => { if (rig.point === k) show(null); });
     }
   }
-  function show(k) { rig.point = k; for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
+  function show(k) { if (k) told = true; rig.point = k; for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
 
   // ---- the plain controls: how the sea is, and what time it is
   const controls = [...top.querySelectorAll('#controls button')];
@@ -111,7 +118,7 @@
   function measure() {
     W = innerWidth; H = top.offsetHeight;
     const at = el => el.getBoundingClientRect().top + scrollY, first = at(document.querySelector('#prism')), end = Math.max(first + H, document.documentElement.scrollHeight - innerHeight);
-    const asp = W / canvas.clientHeight, far = Math.max(8.3, 3.45 * 2 * sea.focal / asp), high = 1.75 + far * 0.10;
+    const asp = W / canvas.clientHeight, far = Math.max(7.4, 3.45 * 2 * sea.focal / asp), high = 1.75 + far * 0.10;
     // Where the page is, then distance, height, and pitch, or null to keep the boat in view.
     // Look up at her keel, come level in open water, and only then does the work arrive.
     const level = first - H * 0.92;
@@ -123,7 +130,7 @@
   }
   function place(y) {
     for (let i = 1; i < path.length; i++) if (y <= path[i][0] || i === path.length - 1) {
-      const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + mix(1.5, 1.92, hold((cam.y - 0.8) / 1.4, 0, 1)) - cam.y, cam.dist) - 0.012 : p[3];
+      const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + mix(1.5, 1.66, hold((cam.y - 0.8) / 1.4, 0, 1)) - cam.y, cam.dist) - 0.012 : p[3];
       return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(aim(a), aim(b), t)];
     }
   }
@@ -172,10 +179,17 @@
     const b = sea.basis(), w = canvas.clientWidth, h = canvas.clientHeight, off = scrollY;
     for (const k in buttons) {
       const v = rig.where(k).map((x, i) => x - s.cam[i]), dot = a => v[0] * a[0] + v[1] * a[1] + v[2] * a[2], z = dot(b.f), px = sea.focal * h / Math.max(z, 0.5), el = buttons[k], [, rx, ry] = Boat.things[k];
-      const x = w / 2 + dot(b.r) / z * sea.focal * h, y = h / 2 - dot(b.u) / z * sea.focal * h + off, X = Math.max(rx * px, 16), Y = Math.max(ry * px, 22);
+      const x = w / 2 + dot(b.r) / z * sea.focal * h, y = h / 2 - dot(b.u) / z * sea.focal * h + off, X = Math.max(rx * px, 16), Y = Math.max(ry * px, 22); spots[k] = [x, y - Y];
       el.style.width = `${(X * 2).toFixed(1)}px`; el.style.height = `${(Y * 2).toFixed(1)}px`;
       el.style.transform = `translate(${(x - X).toFixed(1)}px, ${(y - Y).toFixed(1)}px)`;
       el.style.visibility = z > 0.5 ? '' : 'hidden';
+    }
+    // names that would run into each other step up onto a taller stalk
+    const placed = [];
+    for (const k of names.slice().sort((p, q) => spots[p][0] - spots[q][0])) {
+      const n = buttons[k].firstChild, half = (n.wide = n.wide || n.offsetWidth) / 2 + 4, tall = (n.tall = n.tall || n.offsetHeight) + 5, [x, y] = spots[k];
+      let top = y - tall; for (const q of placed) if (x - half < q.x + q.half && top < q.top + tall && top > q.top - tall) top = q.top - tall;
+      placed.push({ x, half, top }); n.lift = mix(n.lift === undefined ? y - tall - top : n.lift, y - tall - top, 0.12); n.style.setProperty('--stalk', `${(9 + n.lift).toFixed(1)}px`);
     }
     const at = [Math.sin(0.32) * Math.cos(s.sun), Math.sin(s.sun), Math.cos(0.32) * Math.cos(s.sun)], on = a => at[0] * a[0] + at[1] * a[1] + at[2] * a[2], z = on(b.f);
     orb.style.visibility = z > 0.1 ? '' : 'hidden';
@@ -190,7 +204,7 @@
     if (!sea) return lost();
     rig = Boat.rig(shape.parts);
     addThings(); measure();
-    addEventListener('resize', measure); addEventListener('load', measure); document.fonts.ready.then(measure);
+    addEventListener('resize', () => { for (const k of names) { const n = buttons[k].firstChild; n.wide = n.tall = 0; } measure(); }); addEventListener('load', measure); document.fonts.ready.then(measure);
     new ResizeObserver(measure).observe(document.querySelector('main'));
     document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(id); id = 0; } else wake(); });
     wake();
