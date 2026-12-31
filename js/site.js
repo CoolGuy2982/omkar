@@ -231,13 +231,7 @@
   document.addEventListener('visibilitychange', () => { wake(); stages.forEach(s => s.run()); });
   wake();
 
-  // The sea is only fetched and started when it is about to be seen.
-  const sea = document.querySelector('#sea');
-  const near = new IntersectionObserver(es => {
-    if (!es[0].isIntersecting) return;
-    near.disconnect();
-    const add = src => new Promise((ok, no) => document.body.append(el('script', { src, onload: ok, onerror: no })));
-    Promise.all([add('js/sea.js'), add('js/sound.js')]).then(() => startSea(sea, wordButton, still.matches));
-  }, { rootMargin: '120%' });
-  near.observe(sea);
+  // Lets something elsewhere on the page start a moment.
+  window.playWord = key => { for (const s of stages) { const w = s.words.find(w => w.node.dataset.k === key); if (w) s.show(w.i); } };
+  window.wordButton = wordButton;
 })();

@@ -176,10 +176,15 @@
   const SKY = `
   uniform vec3 uSun, uSunCol;
   uniform sampler2D uNoise, uAir;
-  uniform float uTime;
+  uniform float uTime, uNight, uGloom;
   vec2 dirUV(vec3 d){ return vec2(atan(d.x, d.z) / (2.0 * PI), sqrt(asin(clamp(d.y, 0.0, 1.0)) / (0.5 * PI))); }
   float hg(float c, float g){ return (1.0 - g*g) / (4.0 * PI * pow(1.0 + g*g - 2.0*g*c, 1.5)); }
-  vec3 air(vec3 d){ return texture(uAir, dirUV(d)).rgb; }
+  // the same air, dimmed to moonlight at night and greyed under a storm
+  vec3 air(vec3 d){
+    vec3 c = texture(uAir, dirUV(d)).rgb;
+    c = mix(c, (c * 0.25 + dot(c, vec3(0.2, 0.5, 0.3)) * vec3(0.50, 0.85, 1.6)) * 0.040, uNight);
+    return mix(c, dot(c, vec3(0.3, 0.5, 0.2)) * vec3(0.62, 0.70, 0.76) * mix(0.55, 0.30, smoothstep(0.0, 0.5, d.y)), uGloom * 0.92);
+  }
 
   const mat2 M1 = mat2(0.80, 0.60, -0.60, 0.80), M2 = mat2(0.28, 0.96, -0.96, 0.28);
   float cumulus(vec2 p, float lod, float fine){
@@ -187,11 +192,17 @@
     float big = textureLod(uNoise, p * 0.21 + 0.17, 0.0).a;
     float d = a.r * 0.50 + a.g * 0.50 - (1.0 - b.g) * 0.22;
     if (fine > 0.5){ vec4 c = textureLod(uNoise, M1 * p * 10.3 + 0.7, lod + 3.3); d -= (1.0 - c.g) * 0.10 + (c.r - 0.5) * 0.05; } else d -= 0.055;
-    return clamp((d - mix(0.60, 0.33, smoothstep(0.36, 0.68, big))) * 3.8, 0.0, 1.0);
+    return clamp((d - mix(0.60, 0.33, smoothstep(0.36, 0.68, big)) + uGloom * 0.17) * 3.8, 0.0, 1.0);
   }
   vec3 skyColor(vec3 d, float lod){
     vec3 col = air(d);
     float mu = dot(d, uSun);
+    if (uNight > 0.01 && lod < 1.0 && d.y > 0.0){
+      vec2 g = vec2(atan(d.x, d.z), asin(d.y)) * 95.0, id = floor(g), f = fract(g) - 0.5;
+      vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5453);
+      float tw = 0.75 + 0.25 * sin(uTime * (1.0 + 3.0 * h.x) + h.y * 40.0);
+      col += vec3(0.8, 0.9, 1.1) * smoothstep(0.13, 0.02, length(f - (h.xy - 0.5) * 0.7)) * pow(h.z, 9.0) * tw * 0.9 * uNight * smoothstep(0.0, 0.18, d.y);
+    }
     if (d.y > 0.002){
       vec2 drift = vec2(uTime * 0.00030, uTime * 0.00012);
       // high thin cirrus, combed by the wind
@@ -357,6 +368,9 @@
   in vec2 vP;
   in vec3 vW;
   out vec4 o;
+  uniform sampler2D uMirror;
+  uniform vec4 uHull;        // where the boat is, and how much of it there is
+  uniform vec3 uLamp, uLampCol;
 
   float fresnel(float c){ return 0.02 + 0.98 * pow(1.0 - c, 5.0); }
 
@@ -371,6 +385,12 @@
     r.y = abs(r.y) + sg * 0.55 * (1.0 - nv);
     r = normalize(r);
     vec3 refl = textureLod(uEnv, dirUV(r), clamp(1.3 + log2(1.0 + sg * 22.0), 0.0, 5.0)).rgb;
+    // the boat, seen in the water
+    if (uHull.w > 0.5){
+      vec2 m = gl_FragCoord.xy / uRes + vec2(dot(s, uRight.xz) * 0.055, -abs(dot(s, uFwd.xz)) * 0.10 - 0.004) * min(1.0, 9.0 / t);
+      vec4 b = texture(uMirror, m);
+      refl = refl * (1.0 - b.a) + b.rgb;
+    }
     // light that went in, scattered and came back out
     vec3 sky = textureLod(uEnv, vec2(0.0, 0.8), 6.0).rgb;
     float back = pow(max(dot(-V, normalize(vec3(uSun.x, 0.12, uSun.z))), 0.0), 3.0);
@@ -379,6 +399,15 @@
     float sl = dot(uSunCol, vec3(0.30, 0.55, 0.15));
     vec3 body = vec3(0.010, 0.056, 0.066) * dot(sky, vec3(0.4)) * 3.0;
     body += vec3(0.016, 0.125, 0.112) * sl * lift * lift * (0.014 + 1.35 * back * face) * exp(-t * 0.014);
+    if (uHull.w > 0.5){
+      vec2 q = (vW.xz - uHull.xy) / vec2(2.75, 1.12);
+      float e = length(q);
+      body *= 1.0 - 0.6 * smoothstep(1.5, 0.9, e);
+      body += uLampCol * vec3(0.10, 0.9, 0.7) * 0.020 / (1.0 + 0.55 * dot(vW - uLamp, vW - uLamp));
+      // water pushed aside by the hull, and what it leaves behind
+      float wake = smoothstep(0.55, 0.05, abs(abs(q.y) - 0.35 - 0.16 * max(0.0, -q.x - 0.8))) * smoothstep(-3.4, -0.9, q.x) * step(q.x, -0.7);
+      foam = max(foam, 0.62 * smoothstep(1.22, 1.02, e) + 0.36 * wake);
+    }
     vec3 c = mix(body, refl, F);
     // sun glitter: the share of tiny facets that point the sun at the eye
     vec3 h = normalize(uSun + V);
@@ -430,6 +459,154 @@
       col = above(-rd, t, s, var, clamp(foam, 0.0, 1.0));
     }
     o = vec4(finish(col), 1.0);
+  }`;
+
+  // --- the boat
+  const BOAT_V = `#version 300 es
+  precision highp float;
+  in vec3 p;
+  layout(location = 1) in vec3 aN;
+  layout(location = 2) in vec3 aC;
+  layout(location = 3) in vec3 aT;
+  uniform mat4 uPart, uPose, uShadeM;
+  uniform vec3 uEye, uFwd, uRight, uUp;
+  uniform vec2 uRes;
+  uniform float uTime, uFlip, uCast;
+  out vec3 vN, vC, vT, vW, vL;
+  out vec4 vS;
+  void main(){
+    vec3 l = p;
+    if (aT.z > 6.5){ float k = max(0.0, -l.x - 0.09); l.z += sin(uTime * 7.0 + l.x * 9.0) * 0.16 * k; l.y += sin(uTime * 5.0 + l.x * 6.0) * 0.05 * k; }
+    vec4 q = uPart * vec4(l, 1.0), w = uPose * q;
+    vL = q.xyz; vW = w.xyz; vC = aC; vT = aT;
+    vN = mat3(uPose) * mat3(uPart) * aN;
+    vS = uShadeM * vec4(vW + normalize(vN) * 0.03, 1.0);
+    if (uCast > 0.5){ gl_Position = uShadeM * w; return; }
+    vec3 v = vec3(vW.x, uFlip > -90.0 ? 2.0 * uFlip - vW.y : vW.y, vW.z) - uEye;
+    vec3 e = vec3(dot(v, uRight), dot(v, uUp), dot(v, uFwd));
+    const float n = 0.12, f = 9000.0;
+    gl_Position = vec4(e.x * ${(2 * FOCAL).toFixed(3)} * uRes.y / uRes.x, e.y * ${(2 * FOCAL).toFixed(3)}, (e.z * (f + n) - 2.0 * f * n) / (f - n), e.z);
+  }`;
+
+  const EMPTY = `#version 300 es
+  precision mediump float;
+  out vec4 o;
+  void main(){ o = vec4(0.0); }`;
+
+  const BOAT_F = HEAD + VIEW + `
+  precision highp sampler2DShadow;
+  in vec3 vN, vC, vT, vW, vL;
+  in vec4 vS;
+  out vec4 o;
+  uniform sampler2D uPaint;
+  uniform sampler2DShadow uShade;
+  uniform vec3 uLamp, uLampCol;
+  uniform float uFlip, uHot, uLit;
+  void main(){
+    if (uFlip > -90.0 && vW.y < uFlip - 0.05) discard;
+    float mat = floor(vT.z + 0.5);
+    vec3 n = normalize(vN), eye = uCam;
+    if (uFlip > -90.0) eye.y = 2.0 * uFlip - eye.y;
+    vec3 V = normalize(eye - vW), alb = vC;
+    float glow = 0.0, gloss = 0.35;
+    if (mat == 1.0){                                      // hull, painted by height
+      float e = fwidth(vL.y) * 0.7;
+      alb = mix(alb, vec3(0.965, 0.918, 0.824), smoothstep(-e, e, 0.175 - vL.y));
+      alb = mix(alb, vec3(0.13, 0.27, 0.31), smoothstep(-e, e, 0.095 - vL.y));
+      alb = mix(alb, vec3(0.80, 0.36, 0.26), smoothstep(-e, e, -0.05 - vL.y));
+    }
+    if (vT.x >= 0.0 && vT.x <= 1.0 && (mat != 1.0 || (vT.y > 0.001 && vT.y < 0.292))){
+      vec4 a = texture(uPaint, vT.xy); if (a.a > 0.0) alb = mix(alb, a.rgb / a.a, a.a);
+    }
+    if (mat == 2.0){ float g = abs(fract(vL.z / 0.135) - 0.5); alb *= 0.62 + 0.38 * smoothstep(0.5, 0.455, g); gloss = 0.1; }
+    alb = pow(alb, vec3(2.2));
+    if (mat == 5.0) gloss = 1.0;
+    float dark = max(uNight, uGloom * 0.65);
+    vec3 self = vec3(0.0);
+    if (mat == 3.0){ self = alb * mix(0.22, 1.5, dark); gloss = 1.0; }
+    if (mat == 4.0) self = alb * uLit * mix(1.1, 1.6, dark);
+    if (mat == 6.0) self = alb * mix(0.55, 2.6, max(dark, uLit * step(vC.r, 0.6)));
+
+    // sun, with a soft shadow
+    float nl = dot(n, uSun), sh = 0.0;
+    vec3 sp = vS.xyz * 0.5 + 0.5;
+    for (int i = 0; i < 9; i++) sh += texture(uShade, vec3(sp.xy + (vec2(i % 3, i / 3) - 1.0) * 0.0011, sp.z - 0.0016));
+    sh = sh / 9.0;
+    vec3 sun = uSunCol * 0.21 * smoothstep(-0.08, 1.0, nl) * sh;
+    // sky from above, sea from below, and a lift on the side facing you
+    vec3 up = textureLod(uEnv, vec2(0.0, 0.85), 6.0).rgb, around = textureLod(uEnv, dirUV(normalize(vec3(n.x, max(n.y, 0.0) + 0.12, n.z))), 5.5).rgb;
+    vec3 water = up * vec3(0.18, 0.50, 0.52);
+    vec3 amb = mix(water, mix(around, up, 0.45) * 1.55, smoothstep(-0.9, 0.35, n.y));
+    amb += (up * vec3(1.35, 1.0, 0.78) + dot(uSunCol, vec3(0.012))) * (0.35 + 0.65 * max(dot(n, V), 0.0)) * 1.35;
+    float hem = mix(0.62, 1.0, smoothstep(0.0, 0.5, vL.y));
+    vec3 c = alb * (sun + amb * hem);
+    // the lamp's own light
+    vec3 L = uLamp - vW; float d2 = dot(L, L);
+    c += alb * uLampCol * max(dot(n, L / sqrt(d2)) * 0.75 + 0.25, 0.0) * 0.085 / (0.12 + d2);
+    // varnish
+    vec3 r = reflect(-V, n);
+    float F = 0.035 + 0.55 * pow(1.0 - max(dot(n, V), 0.0), 4.0);
+    vec3 env = textureLod(uEnv, dirUV(normalize(vec3(r.x, abs(r.y) + 0.02, r.z))), mat == 5.0 ? 2.5 : 4.0).rgb * (r.y < 0.0 ? vec3(0.45, 0.6, 0.62) : vec3(1.0));
+    if (mat == 5.0) c = c * 0.35 + alb * env * 1.5; else c = mix(c, env, F * gloss);
+    c += uSunCol * pow(max(dot(r, uSun), 0.0), mat == 5.0 ? 90.0 : 40.0) * sh * 0.10 * gloss;
+    c += self;
+    c *= 1.0 + uHot * 0.35; c += alb * uHot * up * 0.8;
+    if (uFlip > -90.0){ o = vec4(c, 1.0); return; }
+
+    vec3 v = vW - uCam; float t = length(v);
+    if (lens(ray()) < 0.0){
+      float dp = max(-vW.y, 0.0);
+      c = (c * 0.8 + alb * vec3(0.10, 0.34, 0.36) * (0.55 + 0.45 * n.y + 0.5 * max(dot(n, V), 0.0))) * exp(-ABSORB * (t * 0.7 + dp)) + volumeColor(v / t, max(-uCam.y, 0.0)) * (1.0 - exp(-t * 0.075));
+    }
+    o = vec4(finish(c), 1.0);
+  }`;
+
+  // soft halos around the bulbs and the lamp, for the dark
+  const GLOW_V = `#version 300 es
+  precision highp float;
+  in vec3 p;
+  layout(location = 1) in vec4 aG;
+  uniform mat4 uPose;
+  uniform vec3 uCam, uFwd, uRight, uUp;
+  uniform vec2 uRes;
+  uniform float uTime;
+  out vec3 vG;
+  void main(){
+    vec3 v = (uPose * vec4(p, 1.0)).xyz - uCam, e = vec3(dot(v, uRight), dot(v, uUp), dot(v, uFwd));
+    gl_Position = vec4(e.x * ${(2 * FOCAL).toFixed(3)} * uRes.y / uRes.x, e.y * ${(2 * FOCAL).toFixed(3)}, 0.0, max(e.z, 0.01));
+    gl_PointSize = aG.x * ${FOCAL} * uRes.y / max(e.z, 0.3);
+    vG = aG.yzw * (0.93 + 0.07 * sin(uTime * 2.3 + p.x * 7.0));
+  }`;
+  const GLOW_F = `#version 300 es
+  precision highp float;
+  in vec3 vG;
+  out vec4 o;
+  uniform float uGlow;
+  void main(){ float d = length(gl_PointCoord - 0.5) * 2.0, a = max(0.0, 1.0 - d); o = vec4(vG * a * a * a * uGlow, 0.0); }`;
+
+  const LAYER = HEAD + `
+  out vec4 o;
+  uniform sampler2D uSrc;
+  void main(){ o = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0); }`;
+
+  // rain, in three sheets
+  const RAIN = HEAD + VIEW + `
+  out vec4 o;
+  uniform float uRain;
+  void main(){
+    vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+    if (lens(ray()) < 0.0) discard;
+    float a = 0.0;
+    for (int k = 0; k < 3; k++){
+      float f = float(k), sc = 34.0 + f * 26.0;
+      vec2 g = vec2(uv.x + uv.y * (0.10 + 0.02 * f), uv.y) * vec2(sc, 2.1 + f * 0.9);
+      float col = floor(g.x), r = hash12(vec2(col, f * 7.0));
+      g.y += uTime * (4.6 - f * 0.7) + r * 13.0;
+      float q = hash12(vec2(col, floor(g.y) + f * 31.0)), x = abs(fract(g.x) - 0.5), y = fract(g.y);
+      a += step(q, 0.62 * uRain) * smoothstep(0.16, 0.0, x) * smoothstep(0.0, 0.05, y) * smoothstep(0.42, 0.05, y) * (0.42 - f * 0.10);
+    }
+    vec3 c = finish(textureLod(uEnv, vec2(0.0, 0.7), 6.0).rgb * 2.2 + 0.02);
+    o = vec4(c * a, a);
   }`;
 
   // light shafts are soft, so a sixteenth of the pixels is plenty
@@ -526,7 +703,7 @@
         if (k < 1e-5 || k < CUT[c] || k >= CUT[c + 1] || k > dk * N * 0.48) continue;
         const e = Math.sqrt(energy(kx, kz, k)) * dk, i = (y * W + c * N + x) * 2;
         h0[i] = a * e; h0[i + 1] = b * e; sum += 2 * (h0[i] ** 2 + h0[i + 1] ** 2);
-        if (c === 0) modes.push([kx, kz, i]);
+        if (c < 2) modes.push([kx, kz, i, k, 0.5 * L[c] / N]);
       }
     }
     const f = height / 4 / Math.sqrt(sum);
@@ -537,9 +714,19 @@
     }
     // the strongest few waves, so the camera can float on them without reading the GPU back
     const mag = m => h0[m[2]] ** 2 + h0[m[2] + 1] ** 2, w0 = 2 * Math.PI / LOOP;
-    const top = modes.sort((a, b) => mag(b) - mag(a)).slice(0, 48).map(([kx, kz, i]) => [kx, kz, Math.round(Math.sqrt(G * Math.hypot(kx, kz)) / w0) * w0, h0[i], h0[i + 1]]);
-    const swellAt = (x, z, t) => { let h = 0; for (const [kx, kz, w, a, b] of top) { const p = kx * x + kz * z + w * t; h += 2 * (a * Math.cos(p) - b * Math.sin(p)); } return h; };
-    return { h0: out, swellAt };
+    const all = modes.sort((a, b) => mag(b) - mag(a)).slice(0, 460).map(([kx, kz, i, k, half]) => ({ kx, kz, ux: kx / k * 1.05, uz: kz / k * 1.05, w: Math.floor(Math.sqrt(G * k * (1 + k * k * 7.5e-6)) / w0 + 0.5) * w0, off: -(kx + kz) * half, a: 2 * h0[i], b: 2 * h0[i + 1] }));
+    const swellAt = (x, z, t) => { let h = 0; for (let i = 0; i < 48; i++) { const m = all[i], p = m.kx * x + m.kz * z + m.w * t; h += m.a * Math.cos(p) - m.b * Math.sin(p); } return h; };
+    // height of the water right at a place, with the sideways pull of the waves undone
+    const waterAt = (x, z, t, amp) => {
+      let qx = x, qz = z, h = 0;
+      for (let n = 0; n < 3; n++) {
+        let dx = 0, dz = 0; h = 0;
+        for (const m of all) { const p = m.kx * qx + m.kz * qz + m.w * t + m.off, c = Math.cos(p), s = Math.sin(p), d = -(m.a * s + m.b * c); h += m.a * c - m.b * s; dx += d * m.ux; dz += d * m.uz; }
+        qx = x - dx * amp; qz = z - dz * amp;
+      }
+      return h * amp;
+    };
+    return { h0: out, swellAt, waterAt };
   }
 
   // colour of the sun after its long way through the air
@@ -578,10 +765,15 @@
     // state.sun is the height of the sun in radians. 0.055 is about 4 degrees, a little right of centre.
     const az = 0.32;
     let sun, sunCol, sunAt = null;
-    function placeSun(el) { sunAt = el; sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]; sunCol = sunColor(sun); }
-    placeSun(0.055);
+    function placeSun() {
+      const { sun: el, night, gloom } = state;
+      sunAt = [el, night, gloom].join(); sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
+      // at night the same light stands in for the moon
+      sunCol = sunColor(sun).map((c, i) => (c + ([0.42, 0.52, 0.74][i] - c) * night) * (1 - 0.94 * gloom));
+    }
 
-    const state = { cam: [0, 1.6, 0], look: [0, -0.06], mouse: [0, 0], exposure: 0.62, sun: 0.055, amp: 1 };
+    const state = { cam: [0, 1.6, 0], look: [0, -0.06], mouse: [0, 0], exposure: 0.62, sun: 0.055, amp: 1, night: 0, gloom: 0, rain: 0, boat: null };
+    placeSun();
     // Resolution follows the frame budget. 1 is the full sharpness of the screen.
     const cap = small ? 1.6e6 : 4.2e6;
     const q = { scale: opts.scale || 1, min: 0.45 };
@@ -595,6 +787,7 @@
       if (!ok) throw new Error('no float render targets');
       gl.getExtension('EXT_float_blend');
       const src = { spec: [QUAD, SPECTRUM], fft: [QUAD, FFT], res: [QUAD, RESOLVE], rip: [QUAD, RIPPLE], noise: [QUAD, NOISE], air: [QUAD, AIR], env: [QUAD, ENV], back: [QUAD, BACK], sea: [SEA_V, SEA_F], shaft: [QUAD, SHAFT], haze: [QUAD, HAZE] };
+      if (opts.boat) Object.assign(src, { boat: [BOAT_V, BOAT_F], cast: [BOAT_V, EMPTY], cover: [SEA_V, EMPTY], layer: [QUAD, LAYER], glow: [GLOW_V, GLOW_F], rain: [QUAD, RAIN] });
       const P = {};
       for (const k in src) P[k] = program(gl, src[k][0], src[k][1]);   // start them all, then wait, so they compile side by side
       pending = { P, par: gl.getExtension('KHR_parallel_shader_compile') };
@@ -654,6 +847,7 @@
 
       R = { P, T2, TA, h0, work, slope, disp, rip, noise, airT, env, vq, vm, count: idx.length, cur: 0, rc: 0, envAge: 1e9, lastT: null, ripAt: null, ripLife: 0, poke: null };
       gl.disable(gl.DITHER);
+      if (opts.boat) loadBoat(tex, flat, fbo);
 
       gl.bindVertexArray(vq);
       const bake = (p, t, W, H, set) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo([t])); gl.viewport(0, 0, W, H); gl.useProgram(p.p); if (set) set(p.u); gl.drawArrays(gl.TRIANGLES, 0, 3); };
@@ -662,6 +856,77 @@
       R.envF = fbo([env]); R.airF = fbo([airT]); R.fbo = fbo; R.flat = flat;
       w = h = 0;
       return true;
+    }
+
+    const SHADE = 1024;
+    function loadBoat(tex, flat, fbo) {
+      const { verts, index, parts } = opts.boat, vb = gl.createVertexArray();
+      gl.bindVertexArray(vb);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 48, i * 12); }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+      const vg = gl.createVertexArray(), glows = opts.boat.glows;
+      gl.bindVertexArray(vg); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, glows, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+      const paint = tex(gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), art = opts.paint;
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      if (art.data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, art.width, art.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, art.data); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+      const shade = tex(gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADE, SHADE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+      const shadeF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, shadeF);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shade, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+      R.boat = { vb, vg, glows: glows.length / 7, parts, paint, shade, shadeF, blank: flat(1, 1, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), sized: null };
+    }
+
+    // Layers the size of the screen: one with four samples per pixel for clean edges, one for the reflection.
+    function boatLayers() {
+      const B = R.boat, key = w + 'x' + h;
+      if (B.sized === key) return;
+      B.sized = key;
+      (B.old || []).forEach(f => f());
+      const T = gl.TEXTURE_2D, FB = gl.FRAMEBUFFER, RB = gl.RENDERBUFFER, n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+      const rb = (fmt, W, H, s) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(RB, r); if (s) gl.renderbufferStorageMultisample(RB, s, fmt, W, H); else gl.renderbufferStorage(RB, fmt, W, H); return r; };
+      const col = rb(gl.RGBA8, w, h, n), dep = rb(gl.DEPTH_COMPONENT24, w, h, n), msF = gl.createFramebuffer();
+      gl.bindFramebuffer(FB, msF); gl.framebufferRenderbuffer(FB, gl.COLOR_ATTACHMENT0, RB, col); gl.framebufferRenderbuffer(FB, gl.DEPTH_ATTACHMENT, RB, dep);
+      const flatT = R.flat(w, h, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE, false, gl.RGBA8), flatF = R.fbo([flatT]);
+      const mw = Math.ceil(w / 2), mh = Math.ceil(h / 2), mir = R.flat(mw, mh, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE), mirF = R.fbo([mir]), md = rb(gl.DEPTH_COMPONENT16, mw, mh);
+      gl.bindFramebuffer(FB, mirF); gl.framebufferRenderbuffer(FB, gl.DEPTH_ATTACHMENT, RB, md);
+      Object.assign(B, { msF, flatT, flatF, mir, mirF, mw, mh });
+      B.old = [() => [col, dep, md].forEach(r => gl.deleteRenderbuffer(r)), () => [msF, flatF, mirF].forEach(f => gl.deleteFramebuffer(f)), () => [flatT, mir].forEach(t => gl.deleteTexture(t))];
+    }
+
+    // One pass over the boat. kind is 'cast' for the shadow, or 'boat'.
+    function boatPass(kind, cam, b, t, W, H, flip) {
+      const B = R.boat, S = state.boat, P = R.P[kind];
+      let u = P.u;
+      if (kind === 'boat') {
+        common(P, cam, b, t, W, H);
+        bind(u, 'uPaint', 8, B.paint); bind(u, 'uShade', 9, B.shade);
+        gl.uniform3fv(u.uLamp, S.lampAt); gl.uniform3fv(u.uLampCol, S.lampCol); gl.uniform1f(u.uLit, S.lit);
+      } else gl.useProgram(P.p);
+      const eye = cam.slice();
+      if (u.uEye) gl.uniform3fv(u.uEye, eye);
+      if (u.uFlip) gl.uniform1f(u.uFlip, flip === undefined ? -99 : flip);
+      if (u.uTime) gl.uniform1f(u.uTime, t % 600);
+      gl.uniform1f(u.uCast, kind === 'cast' ? 1 : 0);
+      gl.uniformMatrix4fv(u.uPose, false, S.pose); gl.uniformMatrix4fv(u.uShadeM, false, S.shadeM);
+      gl.bindVertexArray(B.vb);
+      for (const d of S.draws) {
+        const p = B.parts[d.part];
+        gl.uniformMatrix4fv(u.uPart, false, d.m); if (u.uHot) gl.uniform1f(u.uHot, d.hot || 0);
+        gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, p.start * 4);
+      }
+    }
+
+    // the light's view of the boat, straight along the sun
+    function shadeMatrix(at) {
+      const f = sun.map(x => -x), r0 = [f[2], 0, -f[0]], l = Math.hypot(...r0), r = r0.map(x => x / l), up = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], k = 1 / 3.7, kz = 1 / 6;
+      const o = [at[0] + 0.1, at[1] + 1.5, at[2]], row = (v, s) => [v[0] * s, v[1] * s, v[2] * s, -(v[0] * o[0] + v[1] * o[1] + v[2] * o[2]) * s], A = row(r, k), Bb = row(up, k), Cc = row(f, kz);
+      return [A[0], Bb[0], Cc[0], 0, A[1], Bb[1], Cc[1], 0, A[2], Bb[2], Cc[2], 0, A[3], Bb[3], Cc[3], 1];
     }
 
     try { start(); } catch (e) { console.warn('[ocean]', e); return null; }
@@ -762,8 +1027,9 @@
       bind(u, 'uNoise', 0, R.noise); bind(u, 'uAir', 1, R.airT);
       bind(u, 'uD', 2, R.disp[R.cur].t, R.TA); bind(u, 'uS', 3, R.slope, R.TA);
       bind(u, 'uEnv', 4, R.env); bind(u, 'uRip', 5, R.rip[R.rc].t);
-      gl.uniform3fv(u.uSun, sun); if (u.uSunCol) gl.uniform3fv(u.uSunCol, sunCol);
+      if (u.uSun) gl.uniform3fv(u.uSun, sun); if (u.uSunCol) gl.uniform3fv(u.uSunCol, sunCol);
       gl.uniform1f(u.uTime, t);
+      if (u.uNight) gl.uniform1f(u.uNight, state.night); if (u.uGloom) gl.uniform1f(u.uGloom, state.gloom);
       gl.uniform2f(u.uRes, W, H); gl.uniform3fv(u.uCam, cam);
       gl.uniform3fv(u.uFwd, b.f); gl.uniform3fv(u.uRight, b.r); gl.uniform3fv(u.uUp, b.u);
       if (u.uExposure) gl.uniform1f(u.uExposure, state.exposure);
@@ -778,19 +1044,34 @@
       const b = basis(), cam = state.cam.slice();
       // float on the swell while above it
       const ride = Math.min(1, Math.max(0, (cam[1] - 0.1) / 0.9));
-      cam[1] += sea.swellAt(cam[0], cam[2], t % LOOP) * 0.55 * ride * state.amp;
+      if (!state.boat) cam[1] += sea.swellAt(cam[0], cam[2], t % LOOP) * 0.55 * ride * state.amp;
       const seen = cam[1] > -45;            // can the surface be seen at all?
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
       gl.bindVertexArray(R.vq);
-      if (state.sun !== sunAt) { placeSun(state.sun); gl.useProgram(R.P.air.p); gl.uniform3fv(R.P.air.u.uSun, sun); tri(R.airF, 256, 128); R.envAge = 1e9; }
+      if ([state.sun, state.night, state.gloom].join() !== sunAt) { placeSun(); gl.useProgram(R.P.air.p); gl.uniform3fv(R.P.air.u.uSun, sun); tri(R.airF, 256, 128); R.envAge = 1e9; }
       if (seen) {
         waves(t, dt); ripples(cam, b, dt);
         if (R.envAge++ > 10) { common(R.P.env, cam, b, t); tri(R.envF, 512, 128); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(R.T2, R.env); gl.generateMipmap(R.T2); R.envAge = 0; }
         if (cam[1] < 1.4) { const S = R.shaft; common(R.P.shaft, cam, b, t, S.w, S.h); tri(S.f, S.w, S.h); }
       }
+      const boat = R.boat && state.boat && cam[1] > -30 ? state.boat : null, over = cam[1] > -1.4;
+      gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      if (boat) {
+        boatLayers();
+        boat.shadeM = shadeMatrix(boat.at);
+        gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, R.boat.shadeF); gl.viewport(0, 0, SHADE, SHADE); gl.clear(gl.DEPTH_BUFFER_BIT);
+        boatPass('cast', cam, b, t, SHADE, SHADE);
+        gl.clearColor(0, 0, 0, 0);
+        if (over) {
+          gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, R.boat.mirF); gl.viewport(0, 0, R.boat.mw, R.boat.mh); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          boatPass('boat', cam, b, t, R.boat.mw, R.boat.mh, boat.level);
+        }
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
-      gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      let fan = null;
       if (seen) {
         // a fan of water that covers just what the camera can see
         const asp = w / h; let half = 0;
@@ -800,14 +1081,45 @@
           half = Math.max(half, Math.atan2(Math.abs(x), z));
         }
         half = half > 1.35 ? Math.PI : half + 0.12;
-        const u = common(R.P.sea, cam, b, t), r0 = 0.35, ln = Math.log(8500 / r0), back = 2.2;
-        gl.uniform2f(u.uApex, cam[0] - Math.sin(state.look[0]) * back, cam[2] - Math.cos(state.look[0]) * back);
-        gl.uniform4f(u.uFan, state.look[0], half, r0, ln);
-        gl.uniform1f(u.uStep, Math.max(ln / NR, 2 * half / NA) * 0.7);
-        gl.bindVertexArray(R.vm); gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_INT, 0);
-        gl.bindVertexArray(R.vq);
+        const r0 = 0.35, ln = Math.log(8500 / r0), back = 2.2;
+        fan = P => {
+          const u = common(P, cam, b, t);
+          gl.uniform2f(u.uApex, cam[0] - Math.sin(state.look[0]) * back, cam[2] - Math.cos(state.look[0]) * back);
+          gl.uniform4f(u.uFan, state.look[0], half, r0, ln);
+          gl.uniform1f(u.uStep, Math.max(ln / NR, 2 * half / NA) * 0.7);
+          if (u.uMirror) {
+            bind(u, 'uMirror', 7, boat ? R.boat.mir : R.env);
+            gl.uniform4f(u.uHull, boat ? boat.at[0] : 0, boat ? boat.at[2] : 0, 0, boat ? 1 : 0);
+            gl.uniform3fv(u.uLamp, boat ? boat.lampAt : [0, 0, 0]); gl.uniform3fv(u.uLampCol, boat ? boat.lampCol : [0, 0, 0]);
+          }
+          gl.bindVertexArray(R.vm); gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_INT, 0);
+          gl.bindVertexArray(R.vq);
+        };
+        fan(R.P.sea);
       }
       if (seen) { common(R.P.back, cam, b, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      if (boat) {
+        // the water once more, only as something that can hide the boat
+        const B = R.boat;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, B.msF); gl.viewport(0, 0, w, h);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.colorMask(false, false, false, false); fan(R.P.cover); gl.colorMask(true, true, true, true);
+        boatPass('boat', cam, b, t, w, h);
+        gl.bindVertexArray(R.vq);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, B.msF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, B.flatF);
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(R.P.layer.p); bind(R.P.layer.u, 'uSrc', 0, B.flatT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        const dim = Math.max(state.night, state.gloom * 0.6);
+        if (dim > 0.02) {
+          const u = common(R.P.glow, cam, b, t);
+          gl.uniformMatrix4fv(u.uPose, false, boat.pose); gl.uniform1f(u.uGlow, 0.42 * dim * boat.lit);
+          gl.bindVertexArray(B.vg); gl.drawArrays(gl.POINTS, 0, B.glows); gl.bindVertexArray(R.vq);
+        }
+        if (state.rain > 0.01 && over) { const u = common(R.P.rain, cam, b, t); gl.uniform1f(u.uRain, state.rain); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+        gl.disable(gl.BLEND);
+      }
       if (cam[1] < 1.4) {
         gl.disable(gl.DEPTH_TEST); if (seen) gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const u = common(R.P.haze, cam, b, t); bind(u, 'uShaft', 6, R.shaft.t); gl.uniform1f(u.uSolid, seen ? 0 : 1); gl.uniform2fv(u.uLook, state.look); gl.uniform2fv(u.uMouse, state.mouse);
@@ -830,50 +1142,9 @@
       return true;
     }
 
-    const api = { state, render, quality: q, failed: false };
+    const api = { state, render, quality: q, failed: false, basis, focal: FOCAL, waterAt: (x, z, t, amp) => sea ? sea.waterAt(x, z, ((t % LOOP) + LOOP) % LOOP, amp) : 0 };
     return api;
   }
 
   window.Ocean = { create };
 })();
-
-// The last section: a sentence that sets the sea, and the sea itself.
-window.startSea = (section, wordButton, still) => {
-  'use strict';
-  const canvas = section.querySelector('canvas');
-  const sea = window.Ocean && Ocean.create(canvas);
-  if (!sea) { section.remove(); return; }            // no WebGL2, no sea
-  const words = kind => [...section.querySelectorAll(`[data-${kind}]`)];
-  const WAVES = { calm: { amp: 0.34, high: 1.5 }, rough: { amp: 1.85, high: 2.5 } };
-  const SUN = { low: { sun: 0.055, exposure: 0.62 }, high: { sun: 0.42, exposure: 0.36 } };
-  const now = { ...WAVES.calm, ...SUN.low }, goal = { ...now };
-  const light = (kind, pick) => words(kind).forEach(n => { const on = n === pick; n.classList.toggle('on', on); n.classList.toggle('full', on); n.setAttribute('aria-pressed', on); });
-
-  for (const [kind, table] of [['sea', WAVES], ['sun', SUN]]) {
-    words(kind).forEach(n => wordButton(n, () => { Object.assign(goal, table[n.dataset[kind]]); light(kind, n); wake(); }));
-    light(kind, words(kind)[0]);
-  }
-  words('sound').forEach(n => wordButton(n, () => light('sound', window.OceanSound && OceanSound.toggle(0) ? n : null)));
-
-  const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
-  const point = e => { const b = canvas.getBoundingClientRect(); mouse.x = (e.clientX - b.left) / b.width * 2 - 1; mouse.y = 1 - (e.clientY - b.top) / b.height * 2; sea.state.mouse = [mouse.x, mouse.y]; };
-  canvas.addEventListener('pointermove', point, { passive: true });
-  canvas.addEventListener('pointerdown', e => { point(e); sea.state.drop = true; wake(); }, { passive: true });
-
-  let seen = false, id = 0, last = 0, clock = 18;
-  function frame(ms) {
-    id = seen && !document.hidden ? requestAnimationFrame(frame) : 0;
-    const dt = Math.min(0.05, (ms - last) / 1000 || 0); last = ms; clock += dt * (still ? 0.25 : 1);
-    const ease = 1 - Math.exp(-dt * 1.5);
-    for (const k in goal) now[k] = Math.abs(goal[k] - now[k]) < 1e-4 ? goal[k] : now[k] + (goal[k] - now[k]) * ease;
-    mouse.sx += (mouse.x - mouse.sx) * 0.04; mouse.sy += (mouse.y - mouse.sy) * 0.04;
-    const s = sea.state;
-    s.amp = now.amp; s.sun = now.sun; s.exposure = now.exposure;
-    s.cam = [Math.sin(clock * 0.021) * 3, now.high, clock * 0.9];
-    s.look = [mouse.sx * 0.07, -0.05 + mouse.sy * 0.03];
-    sea.render(clock);
-  }
-  function wake() { if (!id && seen && !document.hidden) { last = performance.now(); id = requestAnimationFrame(frame); } }
-  new IntersectionObserver(es => { seen = es[es.length - 1].isIntersecting; wake(); }).observe(canvas);
-  document.addEventListener('visibilitychange', wake);
-};

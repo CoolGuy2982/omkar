@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Omkar Mamidpalliwar</title>
   <meta name="description" content="Computer science and AI student at Purdue. I’m building Prism, a lamp that turns your desk into a computer.">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f1f1f0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0f100f" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d2530">
   <link rel="canonical" href="https://omkar.firley.net/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://omkar.firley.net/">
@@ -17,25 +16,29 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="m/lamp.webp" as="image">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header>
-    <h1>Omkar Mamidpalliwar</h1>
+  <canvas id="ocean" aria-hidden="true"></canvas>
+
+  <!-- The surface. The boat is drawn in js/boat.js and everything on it that can be pressed is a button in js/deck.js. -->
+  <header id="top">
+    <h1 class="quiet">Omkar Mamidpalliwar</h1>
     <nav aria-label="Find me">
       <a href="mailto:omkarmamid3145@gmail.com">Email</a>
       <a href="https://github.com/CoolGuy2982">GitHub</a>
       <a href="https://www.linkedin.com/in/omkarmamid">LinkedIn</a>
       <a href="https://www.youtube.com/@omkarmamid">YouTube</a>
     </nav>
+    <div id="deck" role="group" aria-label="Things on the boat"></div>
+    <p id="weather">Press anything on the boat, or scroll to dive. Make the sea <span data-sea="calm">calm</span>, <span data-sea="choppy">choppy</span> or <span data-sea="stormy">stormy</span>, in <span data-sky="afternoon">the afternoon</span>, at <span data-sky="sunset">sunset</span> or at <span data-sky="night">night</span>, with <span data-sound>sound</span>.</p>
   </header>
 
   <main>
     <!-- Each marked word plays its moment on the stage beside it. The list of moments is in js/site.js. -->
     <section id="prism">
       <div class="say">
-        <p>I study computer science and AI at Purdue, and I’m building <b>Prism</b>, <span data-k="lamp">a lamp</span> that turns your desk into a computer. It <span data-k="piano">teaches piano</span>, <span data-k="math">checks your math</span>, <span data-k="cook">cooks with you</span>, <span data-k="record">plays records</span>, <span data-k="read">opens books</span> and <span data-k="hockey">keeps score</span>.</p>
+        <p>I’m Omkar Mamidpalliwar. I study computer science and AI at Purdue, and I’m building <b>Prism</b>, <span data-k="lamp">a lamp</span> that turns your desk into a computer. It <span data-k="piano">teaches piano</span>, <span data-k="math">checks your math</span>, <span data-k="cook">cooks with you</span>, <span data-k="record">plays records</span>, <span data-k="read">opens books</span> and <span data-k="hockey">keeps score</span>.</p>
         <p>In May 2026 it was <span data-k="box">a projector taped to a storage box</span>. Then it was <span data-k="shade">a lampshade over a table</span>. I cofounded it with Jonathan Solomon and built the hardware and software.</p>
         <p class="do"><button type="button" data-film="assets/prism/launch">Play the launch film</button> <button type="button" data-film="assets/prism/first-film">Play the first one</button> <a href="https://meetprism.co">meetprism.co</a></p>
       </div>
@@ -100,15 +103,21 @@
         </tbody>
       </table>
     </section>
-
-    <section id="sea">
-      <div class="say">
-        <p>This is a sea made of math, worked out wave by wave as you watch. Make it <span data-sea="calm">calm</span> or <span data-sea="rough">rough</span>. Give it <span data-sun="low">a sunset</span> or <span data-sun="high">an afternoon</span>. You can touch the water, and there’s <span data-sound>sound</span>.</p>
-      </div>
-      <canvas aria-label="A sea drawn live. Moving over it leaves ripples."></canvas>
-    </section>
   </main>
 
+  <footer>
+    <nav aria-label="Find me">
+      <a href="mailto:omkarmamid3145@gmail.com">Email</a>
+      <a href="https://github.com/CoolGuy2982">GitHub</a>
+      <a href="https://www.linkedin.com/in/omkarmamid">LinkedIn</a>
+      <a href="https://www.youtube.com/@omkarmamid">YouTube</a>
+    </nav>
+    <a href="#top" data-up>Back to the boat</a>
+  </footer>
   <script src="js/site.js"></script>
+  <script src="js/boat.js"></script>
+  <script src="js/sea.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/deck.js"></script>
 </body>
 </html>

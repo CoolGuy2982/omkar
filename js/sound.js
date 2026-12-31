@@ -82,5 +82,15 @@
     return on;
   }
 
-  window.OceanSound = { toggle, setDepth, get on() { return on; } };
+  // two low notes from the funnel. Pressing it is asking for sound, so it plays by itself.
+  function horn() {
+    if (!ctx && !build()) return;
+    ctx.resume();
+    const t = ctx.currentTime + 0.02, out = ctx.createGain(), soft = ctx.createBiquadFilter();
+    soft.type = 'lowpass'; soft.frequency.value = 620; soft.connect(out).connect(ctx.destination);
+    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.16, t + 0.07); out.gain.setValueAtTime(0.16, t + 0.75); out.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
+    for (const f of [146.8, 185, 147.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.96, t); o.frequency.linearRampToValueAtTime(f, t + 0.12); o.connect(soft); o.start(t); o.stop(t + 1.35); }
+  }
+
+  window.OceanSound = { horn, toggle, setDepth, get on() { return on; } };
 })();
