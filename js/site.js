@@ -255,11 +255,11 @@
     const show = stages.map(s => ({ s, r: s.root.getBoundingClientRect() })), gap = show[0].r.left - document.querySelector('#prism .say').getBoundingClientRect().right, line = wide ? show[0].r.left - gap * 0.40 : -40;
     const calls = [...document.querySelectorAll('section[data-fathoms]')], last = document.querySelector('#all').getBoundingClientRect(), foot = last.top - 150;
     const start = document.querySelector('#open').getBoundingClientRect().top + H * 0.35;
-    if (laid !== true) { laid = true; sheet.style.visibility = ''; }
+    if (laid !== true) { laid = true; sheet.style.visibility = 'visible'; }
     const t = still.matches ? 40 : now / 1000, deep = Math.min(1, Math.max(0, -open / 5000));
     cloth.begin(t, W, H, deep, window.Deck ? Deck.night : 0);
     if (wide && foot > -100 && start < H) { cloth.line(line, Math.max(start, -20), Math.min(foot, H + 20), Math.max(start, -20) + scrollY); if (foot < H) cloth.lead(line, foot); }
-    for (const c of calls) { const r = c.getBoundingClientRect(); if (wide && c.querySelector('.stage') && r.top > -60 && r.top < H) cloth.mark(line, r.top + 64, +c.dataset.fathoms, pull); }
+    for (const c of calls) { const r = c.getBoundingClientRect(); if (wide && c.querySelector('.stage') && r.top > -60 && r.top < H) cloth.mark(line, r.top + 1, +c.dataset.fathoms, pull); }
     show.forEach(({ s, r }, i) => {
       const m = sails[i] || (sails[i] = { seed: i * 1.7, fade: 1, show: 0, slack: 1, pull: 0, touch: 0, point: [0.5, 0.5], shape: 16 / 9 });
       if (r.bottom < -120 || r.top > H + 120) return;

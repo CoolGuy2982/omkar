@@ -19,7 +19,7 @@
   // how far the cloth stands off, in pixels. It is held along the head and free at the foot.
   float off(vec2 q){
     vec2 m = q * uBox.zw / 420.0; float free = smoothstep(0.0, 0.9, q.y), t = uTime;
-    float a = sin(m.x * 2.3 + m.y * 1.1 - t * 1.05 + uSeed) * 9.0 + sin(m.x * 4.9 - m.y * 2.0 + t * 1.5 + uSeed * 2.0) * 3.6 + sin(m.y * 3.4 - t * 1.9 + m.x * 0.8) * 5.0;
+    float a = sin(m.x * 2.3 + m.y * 1.1 - t * 1.05 + uSeed) * 13.0 + sin(m.x * 4.9 - m.y * 2.0 + t * 1.5 + uSeed * 2.0) * 3.6 + sin(m.y * 3.4 - t * 1.9 + m.x * 0.8) * 6.5;
     float z = a * (0.22 + 0.95 * free) * uSlack + uPull * 34.0 * free * free * (0.8 + 0.2 * sin(m.x * 3.0 + uSeed));
     vec2 d = (q - uPoint) * uBox.zw; return z - uTouch * 24.0 * exp(-dot(d, d) / 9000.0) * (0.3 + free);
   }
@@ -54,14 +54,14 @@
   float h1(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
   float net(vec2 p){ float t = uTime * 0.55; vec2 q = p; float a = 1.0;                             // light through the waves, far above
-    for (int i = 0; i < 3; i++){ q += vec2(sin(q.y * 1.3 + t), cos(q.x * 1.2 - t * 0.8)) * 0.8; a = min(a, abs(sin(q.x + q.y * 0.5) * cos(q.y - q.x * 0.3))); q *= 1.35; } return pow(1.0 - a, 7.0); }
+    for (int i = 0; i < 3; i++){ q += vec2(sin(q.y * 1.3 + t), cos(q.x * 1.2 - t * 0.8)) * 0.8; a = min(a, abs(sin(q.x + q.y * 0.5) * cos(q.y - q.x * 0.3))); q *= 1.35; } return pow(1.0 - a, 4.0); }
   vec4 rope(float along, float across, vec3 tint){                                                   // across runs -1 to 1
     float s = fract(along + across * 0.55), h = abs(s - 0.5) * 2.0, r = sqrt(max(1.0 - across * across, 0.0));
     return vec4(tint * (0.30 + 0.75 * r) * mix(1.12, 0.52, h * h) * (0.85 + 0.3 * h1(vec2(floor(along), 3.0))), smoothstep(1.0, 0.82, abs(across)));
   }
 
   void main(){
-    vec2 px = vP * uBox.zw; vec3 sea = mix(vec3(0.62, 0.90, 0.92), vec3(0.34, 0.66, 0.74), uDeep) * mix(1.0, 0.72, uNight);
+    vec2 px = vP * uBox.zw; vec3 sea = mix(vec3(0.86, 1.0, 0.97), vec3(0.60, 0.84, 0.88), uDeep) * mix(1.0, 0.80, uNight);
     float lit = 0.80 + 0.34 * net((uBox.xy + px) * 0.0085) * (1.0 - 0.45 * uDeep);
 
     if (uKind < 0.5){                                       // the sail
@@ -75,14 +75,14 @@
       float fold = smoothstep(hem * 0.98, hem * 0.90, edge); cloth *= 1.0 - 0.10 * (1.0 - fold) * smoothstep(hem * 1.25, hem, edge) - 0.05 * fold;
       float along = a.x < a.y ? px.y : px.x, dash = step(0.36, fract(along / 6.5));
       for (int i = 0; i < 2; i++){ float d = abs(edge - hem * (i == 0 ? 0.26 : 0.80)); cloth = mix(cloth, vec3(0.47, 0.30, 0.18), smoothstep(1.0, 0.3, d) * dash * 0.75); }
-      vec3 c = cloth * sea * shade * lit * 0.60;
+      vec3 c = cloth * sea * shade * lit * 0.86;
       // the picture, thrown onto the weave
       vec2 u = (px - hem) / (uBox.zw - 2.0 * hem);
       vec2 ua = u * uFitA.xy + uFitA.zw, ub = u * uFitB.xy + uFitB.zw;
       vec3 pic = mix(texture(uB, ub).rgb, texture(uA, ua).rgb, uFade);
       float ink = smoothstep(hem - 0.8, hem + 0.8, edge) * uShow;
       float mid = smoothstep(0.0, 0.10, u.x) * smoothstep(1.0, 0.90, u.x);
-      vec3 shown = pic * (0.955 + weave * 1.4) * mix(1.0, clamp(0.10 + 0.90 * k, 0.55, 1.18), 0.72) * mix(1.0, lit * 1.12, 0.35);
+      vec3 shown = pic * (0.955 + weave * 1.4) * mix(1.0, clamp(0.10 + 0.90 * k, 0.55, 1.18), 0.72) * mix(1.0, lit * 1.10, 0.14);
       c = mix(c, shown, ink);
       float glow = exp(-max(hem - edge, 0.0) / (hem * 0.5)) * (1.0 - ink) * uShow; c += cloth * mix(texture(uB, clamp(ub, 0.02, 0.98), 5.0).rgb, texture(uA, clamp(ua, 0.02, 0.98), 5.0).rgb, uFade) * glow * 0.34;
       if (px.y < hem){ float n = max(3.0, floor(uBox.z / 118.0)), w = uBox.z / n, x = (fract(px.x / w) - 0.5) * w; float d = length(vec2(x, px.y - hem * 0.53)); c = mix(c, vec3(0.78, 0.56, 0.24) * sea * (0.5 + 0.8 * smoothstep(3.0, -3.0, px.y - hem * 0.53 + x)), smoothstep(5.6, 4.6, d)); c = mix(c, vec3(0.02, 0.06, 0.07), smoothstep(3.0, 2.2, d)); }
@@ -153,7 +153,7 @@
         gl.uniform2f(u.uRes, W, H); one('uTime', t % 3600); one('uDeep', deep); one('uNight', night); one('uDpr', dpr); one('uPull', 0);
       },
       line(x, y0, y1, page) { one('uTop', page); piece(1, x - 2.6, y0, 5.2, y1 - y0); },
-      mark(x, y, m, pull) { one('uPull', pull); piece(3, x, y, m === 5 || m === 7 || m === 13 || m === 15 || m === 17 ? 54 : 42, 24, m, m); piece(2, x - 4.5, y + 2, 9, 5, 1); piece(2, x - 4.5, y + 7, 9, 5, 1); },
+      mark(x, y, m, pull) { one('uPull', pull); piece(3, x, y, m === 10 ? -40 : -52, 23, m, m); piece(2, x - 4.5, y + 2, 9, 5, 1); piece(2, x - 4.5, y + 7, 9, 5, 1); },
       lead(x, y) { for (const d of [-2.4, 2.4]) piece(2, x + d - 2, y - 16, 4, 26, 1); piece(4, x - 13, y, 26, 92); },
       // a sail on its yard. s holds left, top, width, height of the picture, and what is on it
       sail(s, yard0) {
