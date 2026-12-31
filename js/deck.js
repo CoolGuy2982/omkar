@@ -84,13 +84,22 @@
   }
   function show(k) { if (k) told = true; rig.point = k; for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
 
-  // ---- the plain controls: how the sea is, and what time it is
-  const controls = [...top.querySelectorAll('#controls button')];
+  // ---- how the sea is, and what time it is: an icon each, that opens to the other choices
+  const dials = [...top.querySelectorAll('.dial')].map(el => ({ el, now: el.querySelector('.now'), more: el.querySelector('.more'), choices: [...el.querySelectorAll('.more button')] }));
+  const open = d => dials.forEach(o => { o.more.hidden = o !== d; o.now.setAttribute('aria-expanded', o === d); });
   function marks() {
-    const part = sky.up > 0.14 ? 0 : sky.up > -0.05 ? 1 : 2, skies = controls.filter(b => b.dataset.sky);
-    controls.forEach(b => b.setAttribute('aria-pressed', b.dataset.sea ? +b.dataset.sea === sky.sea : skies.indexOf(b) === part));
+    const at = [sky.sea, sky.up > 0.14 ? 0 : sky.up > -0.05 ? 1 : 2];
+    dials.forEach((d, i) => { if (d.at === at[i]) return; d.at = at[i]; d.now.innerHTML = d.choices[at[i]].innerHTML; d.choices.forEach((b, n) => { b.hidden = n === at[i]; }); });
   }
-  controls.forEach(b => b.addEventListener('click', () => { if (b.dataset.sea) { sky.sea = +b.dataset.sea; if (rig) rig.weather = sky.sea; marks(); } else lift(+b.dataset.sky); wake(); }));
+  dials.forEach(d => {
+    d.now.addEventListener('click', () => open(d.more.hidden ? d : null));
+    d.choices.forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.sea) { sky.sea = +b.dataset.sea; if (rig) rig.weather = sky.sea; marks(); } else lift(+b.dataset.sky);
+      open(null); d.now.focus({ preventScroll: true }); wake();
+    }));
+    d.el.addEventListener('keydown', e => { if (e.key === 'Escape' && !d.more.hidden) { open(null); d.now.focus(); } });
+  });
+  addEventListener('pointerdown', e => { if (!e.target.closest('.dial')) open(null); });
 
   // Take hold of the sun and pull it through the horizon, and the moon comes up.
   const elevation = y => sea.state.look[1] + Math.atan((canvas.clientHeight / 2 - y) / (sea.focal * canvas.clientHeight));
