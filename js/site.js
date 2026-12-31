@@ -16,6 +16,7 @@
   const code = (...lines) => ({ code: lines });
 
   const MOMENTS = {
+    me: { ...photo('media/omkar', 'Omkar smiling in a dark jacket and white shirt'), aside: true },      // shows when asked for, and never takes a turn
     lamp: clip('lamp', 'The Prism lamp'),
     piano: clip('piano', 'Prism lighting the next key on a piano'),
     math: clip('math', 'Prism marking up long division in a paper notebook'),
@@ -43,7 +44,7 @@
     crane: clip('crane', 'The page the paper cranes opened, with a crane that turns and the words So you’ve unfolded me'),
     film: youtube('RINb7-2_pzs', 'crane-film', 'the video from the paper cranes', '2:28'),
 
-    talk: youtube('kZlaFQ9HnKc', 'talk', 'my AAPT talk', '11:11'),
+    talk: youtube('kZlaFQ9HnKc', 'talk-omkar', 'my AAPT talk', '11:11'),
     poster: photo('media/poster', 'Omkar beside a poster titled Students’ AI Literacy and Chatbot Preferences'),
 
     ecolens: youtube('tBsuwcZe7NM', 'ecolens', 'the EcoLens video', ''),
@@ -89,7 +90,7 @@
       this.words.forEach(w => {
         wordButton(w.node, () => this.press(w));
         w.node.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !this.film) { this.held = true; if (this.at !== w.i) this.show(w.i); } });
-        w.node.addEventListener('pointerleave', () => { this.held = false; });
+        w.node.addEventListener('pointerleave', () => { this.held = false; if (w.aside && this.at === w.i) this.clock = HOLD - 900; });
         w.node.addEventListener('keydown', e => {
           const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
           if (!step) return;
@@ -100,7 +101,7 @@
       });
       section.querySelectorAll('[data-film]').forEach(b => b.addEventListener('click', () => this.play(b.dataset.film)));
       this.scrubbing();
-      this.show(0);
+      this.show(this.after(-1));
     }
 
     // Build a moment the first time it is needed.
@@ -122,6 +123,8 @@
       return w.view;
     }
 
+    after(i) { do i = (i + 1) % this.words.length; while (this.words[i].aside); return i; }
+
     show(i) {
       this.close();
       const old = this.words[this.at], w = this.words[i], view = this.build(w);
@@ -137,7 +140,7 @@
       if (w.clip) { view.currentTime = 0; if (!this.paused) view.preload = 'auto'; }
       this.root.classList.toggle('scrubs', !!w.clip);
       this.run();
-      if (this.seen && !this.paused) { const n = this.words[(i + 1) % this.words.length], v = this.build(n); if (n.clip) v.preload = 'auto'; }
+      if (this.seen && !this.paused) { const n = this.words[this.after(i)], v = this.build(n); if (n.clip) v.preload = 'auto'; }
     }
 
     // A press plays the moment even when motion is reduced. Pressing a video word opens the video.
@@ -156,7 +159,7 @@
     done() {
       if (this.once) { this.once = false; this.paused = true; return; }
       if (this.held || this.drag) { const w = this.words[this.at]; this.clock = 0; if (w.clip && !this.drag) { w.view.currentTime = 0; this.run(); } return; }
-      this.show((this.at + 1) % this.words.length);
+      this.show(this.after(this.at));
     }
 
     // Called every frame while the stage is on screen.
@@ -265,7 +268,7 @@
     show.forEach(({ s, r }, i) => {
       const m = sails[i] || (sails[i] = { seed: i * 1.7, fade: 1, show: 0, slack: 1, pull: 0, touch: 0, point: [0.5, 0.5], shape: 16 / 9 });
       if (r.bottom < -120 || r.top > H + 120) { if (Math.abs(r.top) < H * 2.6) feed(s.words[s.at]); return; }       // fetched before it's needed
-      const w = s.words[s.at]; feed(w); if (s.seen) feed(s.words[(s.at + 1) % s.words.length]);
+      const w = s.words[s.at]; feed(w); if (s.seen) { feed(s.words[s.after(s.at)]); s.words.forEach(n => { if (n.aside) feed(n); }); }
       if (m.on !== w && w.ready) { m.from = m.on; m.on = w; m.fade = m.from ? 0 : 1; }
       const ease = k => 1 - Math.exp(-dt * k), film = !!s.film, on = m.on || w;
       s.root.classList.toggle('bare', !!w.bare);                 // if a picture can't go on the cloth, the page shows it as it is
@@ -295,7 +298,7 @@
     const s = stages.find(s => s.root === e.target), seen = e.intersectionRatio >= 0.55;
     if (s.seen === seen) return;
     s.seen = seen; s.run();
-    if (seen) s.show(s.at === -1 ? 0 : s.at);
+    if (seen) s.show(s.at);
   }), { threshold: [0, 0.55] });
   stages.forEach(s => io.observe(s.root));
 
