@@ -72,12 +72,9 @@ window.SITE = {
     {
       id: 'more', name: 'More things I’ve made',
       rows: [
-        ['two',
+        ['three',
           { yt: 'sKg3Hx33xwo', poster: 'assets/media/scorpion.webp', label: 'How I put an AI inside my scorpion robot', caption: 'I put an AI inside my scorpion robot' },
           { img: 'assets/media/hackathon.webp', w: 1144, h: 746, label: 'Omkar and two teammates holding their hackathon prizes', caption: 'Proto, 3rd in the advanced track at Hello World', href: 'https://github.com/CoolGuy2982/Proto' },
-        ],
-        ['two wide',
-          { yt: 'fHdqirWap00', poster: 'assets/media/rag.webp', label: 'How to do RAG with the Google AQA model', caption: 'A tutorial on RAG' },
           { img: 'assets/media/saasy.webp', w: 1200, h: 567, label: 'The SaaSy app in a chat about a new app idea', caption: 'SaaSy, which builds and runs a software business', href: 'https://github.com/CoolGuy2982/saasy-ai' },
         ],
       ],
