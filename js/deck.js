@@ -130,7 +130,7 @@
     const ease = 1 - Math.exp(-dt * 1.6);
     for (const k in goal) now[k] = Math.abs(goal[k] - now[k]) < 1e-4 ? goal[k] : mix(now[k], goal[k], ease);
     const s = sea.state, x = clock * 0.9, water = (a, b) => sea.waterAt(a, b, clock, now.amp);
-    Object.assign(s, { amp: now.amp, gloom: now.gloom, rain: now.rain, sun: now.sun, night: now.night, exposure: now.exposure * mix(1, now.bright, now.gloom) });
+    Object.assign(s, { amp: now.amp, gloom: now.gloom, rain: now.rain, sun: now.sun, night: now.night, });
     const above = scrollY < H * 1.9;
     s.boat = above ? rig.update(x, step, water, Math.max(now.night, now.gloom * 0.5)) : null;
 
@@ -148,6 +148,8 @@
       const k = hold((cam.y - 0.2) / 1.2, 0, 1); cy += ride.y * k + Math.max(0, now.amp - 0.4) * 0.55 * k;
       if (k === 1) cy = Math.max(cy, w + 0.7);
     }
+    // eyes adjust to the dark up here, and settle again below
+    s.exposure = mix(now.exposure * mix(1, now.bright, now.gloom), mix(0.6, 0.42, Math.max(now.night, now.gloom)), hold(0.3 - cy, 0, 1));
     s.cam = [cx, cy, cz];
     s.look = [swing, cam.pitch - (cy - cam.y) / cam.dist * 0.8 + (still ? 0 : mouse.sy * 0.015)];
     s.mouse = [mouse.x, mouse.y];
