@@ -61,7 +61,7 @@ section:has(.stage) {
   margin-top: clamp(88px, 17vh, 190px);
 }
 #prism { margin-top: 44px; }
-.say p { margin: 0 0 0.85em; font-size: clamp(20px, 1.68vw, 31px); line-height: 1.42; letter-spacing: -0.012em; text-wrap: pretty; }
+.say p { margin: 0 0 0.85em; font-size: clamp(20px, 1.68vw, 31px); line-height: 1.5; letter-spacing: -0.012em; text-wrap: pretty; }
 .say b { font-weight: 650; }
 .say .do { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 1.6em 0 0; font-size: 16px; letter-spacing: 0; }
 .do button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline 1px var(--soft); text-underline-offset: 0.18em; }
@@ -70,8 +70,8 @@ section:has(.stage) {
 /* words that play something */
 .w {
   --p: 0;
-  padding: 0.06em 0.22em 0.1em;
-  margin: 0 -0.04em;
+  padding: 0.05em 0.16em 0.09em;
+  margin: 0 -0.06em;
   cursor: pointer;
   background: linear-gradient(var(--light), var(--light)) 0 0 / calc(var(--p) * 100%) 100% no-repeat, var(--unlit);
   -webkit-user-select: none;
@@ -115,7 +115,7 @@ tr:last-child > * { border-bottom: 1px solid var(--line); }
 
 /* the sea */
 #sea { padding: 0; margin-top: clamp(96px, 20vh, 220px); }
-#sea .say { padding: 0 var(--side) 28px; max-width: calc(38ch * 1.9); }
+#sea .say { padding: 0 var(--side) 28px; max-width: 1000px; }
 #sea canvas { display: block; width: 100%; height: 86vh; height: 86svh; background: linear-gradient(#39424f, #b98a66 46%, #1d3a44 48%, #07161c); touch-action: pan-y; }
 
 @media (max-width: 820px) {

@@ -842,21 +842,19 @@ window.startSea = (section, wordButton, still) => {
   'use strict';
   const canvas = section.querySelector('canvas');
   const sea = window.Ocean && Ocean.create(canvas);
+  if (!sea) { section.remove(); return; }            // no WebGL2, no sea
   const words = kind => [...section.querySelectorAll(`[data-${kind}]`)];
   const WAVES = { calm: { amp: 0.34, high: 1.5 }, rough: { amp: 1.85, high: 2.5 } };
   const SUN = { low: { sun: 0.055, exposure: 0.62 }, high: { sun: 0.42, exposure: 0.36 } };
   const now = { ...WAVES.calm, ...SUN.low }, goal = { ...now };
   const light = (kind, pick) => words(kind).forEach(n => { const on = n === pick; n.classList.toggle('on', on); n.classList.toggle('full', on); n.setAttribute('aria-pressed', on); });
 
-  if (sea) {
-    for (const [kind, table] of [['sea', WAVES], ['sun', SUN]]) {
-      words(kind).forEach(n => wordButton(n, () => { Object.assign(goal, table[n.dataset[kind]]); light(kind, n); wake(); }));
-      light(kind, words(kind)[0]);
-    }
+  for (const [kind, table] of [['sea', WAVES], ['sun', SUN]]) {
+    words(kind).forEach(n => wordButton(n, () => { Object.assign(goal, table[n.dataset[kind]]); light(kind, n); wake(); }));
+    light(kind, words(kind)[0]);
   }
   words('sound').forEach(n => wordButton(n, () => light('sound', window.OceanSound && OceanSound.toggle(0) ? n : null)));
 
-  if (!sea) return;
   const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
   const point = e => { const b = canvas.getBoundingClientRect(); mouse.x = (e.clientX - b.left) / b.width * 2 - 1; mouse.y = 1 - (e.clientY - b.top) / b.height * 2; sea.state.mouse = [mouse.x, mouse.y]; };
   canvas.addEventListener('pointermove', point, { passive: true });
