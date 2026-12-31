@@ -16,7 +16,7 @@
     lamp: ['Prism', '#prism', 'lamp'],
     scorpion: ['Scorpion', '#before', 'scorpion'],
     slate: ['CalcGPT', '#calcgpt', 'board'],
-    cradle: ['Physics', '#research', 'talk'],
+    cradle: ['Physics', '#research', 'poster'],
     cactus: ['Saguaro', '#saguaro', 'watch'],
     bell: ['Bell', strike],
   };
