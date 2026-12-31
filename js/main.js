@@ -30,6 +30,7 @@
     </section>`;
   $('#blocks').innerHTML = S.blocks.map(block).join('');
   $('#also-list').innerHTML = S.also.map(([n, h, t]) => `<li>${link([n, h])}<span>${esc(t)}</span></li>`).join('');
+  $('#awards-list').innerHTML = S.awards.map(([y, t]) => `<li><span class="when">${esc(y)}</span><span>${esc(t)}</span></li>`).join('');
   $('#background-list').innerHTML = S.background.map(([y, t]) => `<li><span class="when">${esc(y)}</span><span>${esc(t)}</span></li>`).join('');
   $('#year').textContent = new Date().getFullYear();
 

@@ -85,6 +85,13 @@ window.SITE = {
     ['ClosetHaus', 'https://github.com/CoolGuy2982/ClosetHaus', 'Try on outfits with AI'],
   ],
 
+  awards: [
+    ['EcoLens', '3rd against 420 others at the CS Base Climate Hackathon'],
+    ['CalcGPT', '2nd at the Dream Learn Pitch national competition'],
+    ['CalcGPT', '$10,000 at Purdue’s New Venture Challenge'],
+    ['Proto', '3rd in the advanced track at Purdue’s Hello World Hackathon'],
+  ],
+
   background: [
     ['2025–2028', 'Purdue University, computer science and AI'],
     ['2025–now', 'Research co-lead, Purdue CATALYST Lab'],
