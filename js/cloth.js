@@ -31,8 +31,6 @@
       s.x += (sin(uTime * 0.62 + uSeed) * 5.0 + n.x * 26.0) * free * uSlack;
       s.y += -abs(uPull) * uBox.w * 0.055 * free + sin(q.x * 3.14159) * 5.0 * free * uSlack + (sin(q.x * 9.0 + uTime * 0.9 + uSeed) * 2.4) * free * uSlack;
       s.y -= sin(clamp(q.x, 0.0, 1.0) * 3.14159) * -3.0 * (1.0 - q.y);           // the head sags a little between its lashings
-    } else if (uKind > 2.5 && uKind < 3.5){                                                     // a strip tied to the line
-      z = sin(q.x * 5.0 - uTime * 2.1 + uSeed) * 7.0 * q.x; s.y += z * 0.8 + q.x * q.x * 7.0 + uPull * -16.0 * q.x * q.x; n = normalize(vec3(cos(q.x * 5.0 - uTime * 2.1 + uSeed) * -0.6 * q.x, 0.0, 1.0));
     } else if (uKind < 1.5) s.x += sin(s.y * 0.0021 + uTime * 0.33) * 3.0;        // the lead line itself, never quite still
     vec2 c = uRes * 0.5; s = c + (s - c) * (1.0 + z * 0.00055);
     vP = p; vN = n; vZ = z;
@@ -100,17 +98,10 @@
       if (end < 15.0 && end > 11.0) c = vec3(0.82, 0.62, 0.28) * (0.3 + 0.9 * clamp(n * 0.75 - y * 0.55, 0.0, 1.0));
       o = vec4(c * sea * lit * 0.95, 1.0) * smoothstep(1.0, 0.86, abs(y)); return;
     }
-    if (uKind > 3.5){                                       // the lead itself, hollow at the foot to bring up a piece of the bottom
+    {                                                       // the lead itself, hollow at the foot to bring up a piece of the bottom
       float y = vP.y, x = vP.x * 2.0 - 1.0, w = mix(0.52, 0.96, smoothstep(0.06, 0.80, y)) * (y > 0.94 ? 0.94 : 1.0) * smoothstep(0.0, 0.05, y); if (abs(x) > w) discard;
       float q = x / w, n = sqrt(1.0 - q * q); vec3 c = vec3(0.30, 0.34, 0.37) * (0.35 + 0.85 * clamp(n * 0.8 - q * 0.55, 0.0, 1.0)) * (0.85 + 0.3 * vn(px * 0.22)); o = vec4(c * sea * lit, 1.0) * smoothstep(1.0, 0.85, abs(q)); return;
     }
-    // the marks of the lead line: leather, white calico, red bunting, blue serge
-    float y = vP.y, x = vP.x; int m = int(uMark + 0.5); vec3 c = m == 5 || m == 15 ? vec3(0.88, 0.85, 0.76) : m == 7 || m == 17 ? vec3(0.72, 0.13, 0.09) : m == 13 ? vec3(0.20, 0.32, 0.66) : vec3(0.36, 0.20, 0.11);
-    float cut = 0.0; if (m == 2 && x > 0.3) cut = smoothstep(0.045, 0.03, abs(y - 0.5)); if (m == 3 && x > 0.3) cut = max(smoothstep(0.045, 0.03, abs(y - 0.33)), smoothstep(0.045, 0.03, abs(y - 0.67)));
-    if (m == 10) cut = smoothstep(4.6, 3.8, length(px - vec2(uBox.z * 0.62, uBox.w * 0.5)));
-    float ragged = vn(vec2(y * 9.0, uSeed)) * 0.05; if (cut > 0.5 || x > 0.97 - ragged) discard;
-    bool stuff = m != 2 && m != 3 && m != 10; c *= stuff ? 0.92 + 0.12 * sin(px.x * 2.4) * sin(px.y * 2.4) : 0.8 + 0.4 * vn(px * 0.35);
-    o = vec4(c * sea * lit * clamp(0.55 + 0.55 * dot(vN, normalize(vec3(-0.45, -0.4, 1.0))), 0.3, 1.1), 1.0) * smoothstep(0.0, 0.06, y) * smoothstep(1.0, 0.94, y);
   }`;
 
   function create(canvas) {
@@ -153,7 +144,6 @@
         gl.uniform2f(u.uRes, W, H); one('uTime', t % 3600); one('uDeep', deep); one('uNight', night); one('uDpr', dpr); one('uPull', 0);
       },
       line(x, y0, y1, page) { one('uTop', page); piece(1, x - 2.6, y0, 5.2, y1 - y0); },
-      mark(x, y, m, pull) { one('uPull', pull); piece(3, x, y, m === 10 ? -40 : -52, 23, m, m); piece(2, x - 4.5, y + 2, 9, 5, 1); piece(2, x - 4.5, y + 7, 9, 5, 1); },
       lead(x, y) { for (const d of [-2.4, 2.4]) piece(2, x + d - 2, y - 16, 4, 26, 1); piece(4, x - 13, y, 26, 92); },
       // a sail on its yard. s holds left, top, width, height of the picture, and what is on it
       sail(s, yard0) {

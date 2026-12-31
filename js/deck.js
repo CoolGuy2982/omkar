@@ -10,25 +10,19 @@
   const top = document.querySelector('#top'), canvas = document.querySelector('#ocean'), deck = document.querySelector('#deck'), ear = document.querySelector('#sound');
   const mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t), hold = (v, a, b) => Math.min(b, Math.max(a, v)), ramp = (a, b, v) => smooth(hold((v - a) / (b - a), 0, 1));
 
-  // What each thing is, and where it leads. The signal is the Weather Bureau's own: one red
-  // pennant for a small craft advisory, a red square with a black heart for a storm.
+  // What each thing is called, and where it leads. The bell has no name, it only rings.
   const THINGS = {
-    signal: [() => ['Fair weather', 'Small craft advisory', 'Storm warning'][sky.sea], () => { sky.sea = (sky.sea + 1) % 3; if (rig) rig.weather = sky.sea; }],
-    scorpion: [() => 'Robot scorpion', '#before', 'scorpion'],
-    lead: [() => 'Everything', '#all'],
-    lamp: [() => 'Prism', '#prism', 'lamp'],
-    compass: [() => 'Physics research', '#research', 'talk'],
-    slate: [() => 'CalcGPT', '#calcgpt', 'board'],
-    cactus: [() => 'Saguaro', '#saguaro', 'watch'],
-    bell: [() => watch().name, () => { const n = watch().n; for (let i = 0; i < n; i++) setTimeout(() => { rig.ring(); wake(); if (window.OceanSound) OceanSound.bell(); }, Math.floor(i / 2) * 1500 + (i % 2) * 420); }],
+    lamp: ['Prism', '#prism', 'lamp'],
+    scorpion: ['Scorpion', '#before', 'scorpion'],
+    slate: ['CalcGPT', '#calcgpt', 'board'],
+    cradle: ['Physics', '#research', 'talk'],
+    cactus: ['Saguaro', '#saguaro', 'watch'],
+    bell: ['', () => { const n = bells(); for (let i = 0; i < n; i++) setTimeout(() => { rig.ring(); wake(); if (window.OceanSound) OceanSound.bell(); }, Math.floor(i / 2) * 1500 + (i % 2) * 420); }],
   };
   const SEA = [{ amp: 0.34, gloom: 0, rain: 0, bright: 1 }, { amp: 1.1, gloom: 0.12, rain: 0, bright: 1.05 }, { amp: 2, gloom: 0.92, rain: 1, bright: 1.75 }];
 
   // Ship's bells: one for every half hour of a four hour watch, struck in pairs.
-  function watch() {
-    const d = new Date(), n = Math.floor(((d.getHours() % 4) * 60 + d.getMinutes()) / 30) || 8;
-    return { n, name: ['One bell', 'Two bells', 'Three bells', 'Four bells', 'Five bells', 'Six bells', 'Seven bells', 'Eight bells'][n - 1] };
-  }
+  const bells = () => { const d = new Date(); return Math.floor(((d.getHours() % 4) * 60 + d.getMinutes()) / 30) || 8; };
 
   // The height of the sun in radians, starting where it is for you now. Below zero the moon has it.
   const hour = new Date().getHours() + new Date().getMinutes() / 60, sky = { sea: 0, up: 0 };
@@ -61,9 +55,8 @@
   function press(k) {
     rig.press(k); wake();
     const [, go, word] = THINGS[k];
-    if (typeof go === 'function') { go(); name(k); } else setTimeout(() => dive(go, word), still ? 0 : 420);
+    if (typeof go === 'function') go(); else setTimeout(() => dive(go, word), still ? 0 : 420);
   }
-  const name = k => { const t = THINGS[k][0](), s = buttons[k].firstChild; if (s.textContent !== t) s.textContent = t; };
   function addThings() {
     orb = document.createElement('button'); orb.type = 'button'; orb.id = 'orb'; orb.setAttribute('role', 'slider'); orb.setAttribute('aria-label', 'Time of day'); orb.setAttribute('aria-valuemin', -100); orb.setAttribute('aria-valuemax', 100); deck.append(orb);
     orb.addEventListener('pointerdown', e => { if (e.button) return; e.stopPropagation(); e.preventDefault(); orb.focus({ preventScroll: true }); orb.setPointerCapture(e.pointerId); orb.held = now.up >= 0 ? 1 : -1; });
@@ -73,7 +66,8 @@
     lift(sky.up);
     for (const k in THINGS) {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'thing'; b.append(document.createElement('span')); deck.append(b); buttons[k] = b; name(k);
+      const s = document.createElement('span'); s.textContent = THINGS[k][0]; if (!THINGS[k][0]) b.setAttribute('aria-label', 'Ring the bell');
+      b.type = 'button'; b.className = 'thing'; b.append(s); deck.append(b); buttons[k] = b;
       b.addEventListener('click', () => { if (!drag || !drag.moved) press(k); });
       b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(k); });
       b.addEventListener('pointerleave', () => { if (rig.point === k) show(null); });
@@ -81,18 +75,27 @@
       b.addEventListener('blur', () => { if (rig.point === k) show(null); });
     }
   }
-  function show(k) { rig.point = k; if (k) name(k); for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
+  function show(k) { rig.point = k; for (const j in buttons) buttons[j].classList.toggle('on', j === k); }
+
+  // ---- the plain controls: how the sea is, and what time it is
+  const controls = [...top.querySelectorAll('#controls button')];
+  function marks() {
+    const part = sky.up > 0.14 ? 0 : sky.up > -0.05 ? 1 : 2, skies = controls.filter(b => b.dataset.sky);
+    controls.forEach(b => b.setAttribute('aria-pressed', b.dataset.sea ? +b.dataset.sea === sky.sea : skies.indexOf(b) === part));
+  }
+  controls.forEach(b => b.addEventListener('click', () => { if (b.dataset.sea) { sky.sea = +b.dataset.sea; if (rig) rig.weather = sky.sea; marks(); } else lift(+b.dataset.sky); wake(); }));
 
   // Take hold of the sun and pull it through the horizon, and the moon comes up.
   const elevation = y => sea.state.look[1] + Math.atan((canvas.clientHeight / 2 - y) / (sea.focal * canvas.clientHeight));
   function lift(up) {
-    sky.up = hold(up, -0.34, 0.28); if (orb.held) now.up = mix(now.up, sky.up, 0.6);
+    sky.up = hold(up, -0.34, 0.28); if (orb && orb.held) now.up = mix(now.up, sky.up, 0.6);
+    marks();
     orb.setAttribute('aria-valuenow', Math.round(sky.up * 250)); orb.setAttribute('aria-valuetext', sky.up > 0.2 ? 'Midday' : sky.up > 0.1 ? 'Afternoon' : sky.up > -0.02 ? 'Sunset' : 'Night');
   }
 
   // ---- turn the boat by dragging, touch the water by moving
   const point = e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2; };
-  top.addEventListener('pointerdown', e => { if (e.button || e.target.closest('nav')) return; point(e); drag = { x: e.clientX, a: orbit.a, moved: false, id: e.pointerId, water: !e.target.closest('.thing') }; });
+  top.addEventListener('pointerdown', e => { if (e.button || e.target.closest('nav, #controls')) return; point(e); drag = { x: e.clientX, a: orbit.a, moved: false, id: e.pointerId, water: !e.target.closest('.thing') }; });
   addEventListener('pointermove', e => {
     point(e);
     if (!drag || e.pointerId !== drag.id) return;
@@ -108,7 +111,7 @@
   function measure() {
     W = innerWidth; H = top.offsetHeight;
     const at = el => el.getBoundingClientRect().top + scrollY, first = at(document.querySelector('#prism')), end = Math.max(first + H, document.documentElement.scrollHeight - innerHeight);
-    const asp = W / canvas.clientHeight, far = Math.max(9.6, 3.6 * 2 * sea.focal / asp), high = 1.5 + far * 0.09;
+    const asp = W / canvas.clientHeight, far = Math.max(8.3, 3.45 * 2 * sea.focal / asp), high = 1.75 + far * 0.10;
     // Where the page is, then distance, height, and pitch, or null to keep the boat in view.
     // Look up at her keel, come level in open water, and only then does the work arrive.
     const level = first - H * 0.92;
@@ -120,7 +123,7 @@
   }
   function place(y) {
     for (let i = 1; i < path.length; i++) if (y <= path[i][0] || i === path.length - 1) {
-      const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + mix(1.6, 2.36, hold((cam.y - 0.8) / 1.4, 0, 1)) - cam.y, cam.dist) - 0.012 : p[3];
+      const a = path[i - 1], b = path[i], t = smooth(hold((y - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)), aim = p => p[3] === null ? Math.atan2(rig.state.at[1] * 0.6 + mix(1.5, 1.92, hold((cam.y - 0.8) / 1.4, 0, 1)) - cam.y, cam.dist) - 0.012 : p[3];
       return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(aim(a), aim(b), t)];
     }
   }
@@ -168,10 +171,10 @@
   function follow(s) {
     const b = sea.basis(), w = canvas.clientWidth, h = canvas.clientHeight, off = scrollY;
     for (const k in buttons) {
-      const v = rig.where(k).map((x, i) => x - s.cam[i]), dot = a => v[0] * a[0] + v[1] * a[1] + v[2] * a[2], z = dot(b.f), r = Boat.things[k][1] * sea.focal * h / Math.max(z, 0.5), el = buttons[k];
-      const x = w / 2 + dot(b.r) / z * sea.focal * h, y = h / 2 - dot(b.u) / z * sea.focal * h + off, R = Math.max(r, 21);
-      el.style.width = el.style.height = `${(R * 2).toFixed(1)}px`;
-      el.style.transform = `translate(${(x - R).toFixed(1)}px, ${(y - R).toFixed(1)}px)`;
+      const v = rig.where(k).map((x, i) => x - s.cam[i]), dot = a => v[0] * a[0] + v[1] * a[1] + v[2] * a[2], z = dot(b.f), px = sea.focal * h / Math.max(z, 0.5), el = buttons[k], [, rx, ry] = Boat.things[k];
+      const x = w / 2 + dot(b.r) / z * sea.focal * h, y = h / 2 - dot(b.u) / z * sea.focal * h + off, X = Math.max(rx * px, 16), Y = Math.max(ry * px, 22);
+      el.style.width = `${(X * 2).toFixed(1)}px`; el.style.height = `${(Y * 2).toFixed(1)}px`;
+      el.style.transform = `translate(${(x - X).toFixed(1)}px, ${(y - Y).toFixed(1)}px)`;
       el.style.visibility = z > 0.5 ? '' : 'hidden';
     }
     const at = [Math.sin(0.32) * Math.cos(s.sun), Math.sin(s.sun), Math.cos(0.32) * Math.cos(s.sun)], on = a => at[0] * a[0] + at[1] * a[1] + at[2] * a[2], z = on(b.f);
@@ -182,7 +185,7 @@
   function lost() { cancelAnimationFrame(id); id = 0; sea = null; canvas.remove(); document.body.classList.add('no-boat'); }
 
   async function start() {
-    const [shape] = await Promise.all([Boat.load('assets/boat.json').catch(() => null), Promise.race([Promise.all([400, 600, 800].map(w => document.fonts.load(`${w} 100px Besley`)).concat(document.fonts.load('italic 400 100px Besley'))), new Promise(r => setTimeout(r, 2500))]).catch(() => 0)]);
+    const [shape] = await Promise.all([Boat.load('assets/boat.json').catch(() => null), Promise.race([Promise.all([500, 600, 800].map(w => document.fonts.load(`${w} 100px 'Schibsted Grotesk'`))), new Promise(r => setTimeout(r, 2500))]).catch(() => 0)]);
     sea = shape && window.Ocean && Ocean.create(canvas, { boat: shape, paint: Boat.paint() });
     if (!sea) return lost();
     rig = Boat.rig(shape.parts);

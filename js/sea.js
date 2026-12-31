@@ -550,7 +550,7 @@
       float y = vL.y - 0.035 - 0.012 * vL.x * vL.x * 0.2, e = fwidth(y) * 0.7 + 1e-5;
       vec3 red = vec3(0.36, 0.070, 0.045) * (0.8 + 0.4 * g.a), navy = vec3(0.018, 0.045, 0.070);
       if (k > 7.5) alb = navy * (0.9 + 0.3 * g.r);
-      vec2 u = vec2(vL.z < 0.0 ? (vL.x + 1.72) / 2.46 : (0.74 - vL.x) / 2.46, (vL.y - 0.115) / 0.400);
+      vec2 u = vec2(vL.z < 0.0 ? (vL.x + 1.62) / 2.52 : (0.90 - vL.x) / 2.52, (vL.y - 0.085) / 0.410);
       vec4 a = art(vec4(0.0, 0.0, 1536.0, 250.0), u);
       gold = a.a > 0.0 ? smoothstep(0.40, 0.60, a.g / a.a) * smoothstep(0.75, 0.45, a.b / a.a) * a.a : 0.0;
       alb = over(alb, a);
@@ -576,18 +576,14 @@
       float seam = line(sd - 0.016, 0.0022), lap = smoothstep(0.018, 0.012, sd), st = line(sd - 0.010, 0.0014) * step(0.42, fract(q.y * 42.0));
       alb *= 1.0 - 0.34 * seam - 0.14 * lap; alb = mix(alb, vec3(0.55, 0.34, 0.20), st * 0.6 * smoothstep(0.02, 0.004, fwidth(q.y)));
       n = normalize(n + vec3(e * 5.0 * lap, 0.0, 0.0) + (g2.rga - 0.5) * 0.10);
-      float side = face > 0.0 ? q.x : 21.9 - q.x;
-      vec4 a = art(vec4(0.0, 512.0, 900.0, 300.0), vec2(face < 0.0 ? (11.42 - q.x) / 0.80 : (q.x - 10.62) / 0.80, (q.y - 1.72) / 0.267)); a *= step(q.x, 12.0) * (0.80 + 0.2 * g2.r);
-      alb = over(alb, a);
-      vec2 pc = (q - vec2(11.12, 0.93)) / 0.98 * vec2(face, 1.0) + 0.5; float rd = length(pc - 0.5);
-      if (q.x < 13.0){ float b = art(vec4(1536.0, 512.0, 512.0, 512.0), pc).a; self = vec3(0.22, 0.95, 0.70) * (b * 0.62 + 0.10 * smoothstep(0.5, 0.42, rd)) * uLit * mix(0.28, 1.05, dark); }
       thru = alb * vec3(1.2, 0.95, 0.75); gloss = 0.03;
     } else if (m == 5){ metal = 1.0; gloss = 1.0; tight = 120.0; alb = mix(alb, vec3(0.16, 0.10, 0.045), (1.0 - vO) * 0.7 + 0.25 * texture(uNoise, vL.xy * 1.9 + vL.z).r); }
     else if (m == 6){ gloss = 0.5; tight = 30.0; }
     else if (m == 7){ alb *= 0.5 + 0.5 * uTint; self = alb * uTint * (0.35 + uLit * 0.9); gloss = 1.0; tight = 120.0; }
     else if (m == 8){
-      float k = floor(vU.x); vec2 u = vec2(fract(vU.x), vU.y); gloss = 0.08; if (vU.x > 3.4) k = 4.0;
+      float k = floor(vU.x); vec2 u = vec2(fract(vU.x), vU.y); gloss = 0.08; if (vU.x > 3.4 && vU.x < 5.6) k = 4.0;
       if (k < 1.5) alb = over(alb, art(vec4(912.0, 256.0, 600.0, 410.0), u));
+      else if (k > 5.5){ vec4 a = art(vec4(0.0, 512.0, 600.0, 404.0), u); float rim = smoothstep(0.0, 0.05, min(min(u.x, 1.0 - u.x), min(u.y, 1.0 - u.y))); alb *= 0.55 + 0.5 * texture(uNoise, vec2(vU.x * 0.3, vU.y * 1.3)).r; self = vec3(0.30, 0.95, 0.72) * (a.a * 1.0 + 0.16 * rim) * uLit * mix(0.62, 0.95, dark); }
       else if (k < 3.5) { alb = over(alb, art(vec4(1536.0, 0.0, 512.0, 512.0), vU - vec2(2.0, 0.0))); gloss = 0.9; tight = 200.0; }
       else { vec4 g = texture(uNoise, vec2(vU.x * 0.16, vU.y * 0.62)), g3 = texture(uNoise, vec2(vU.x * 0.5, vU.y * 2.4)); float ring = smoothstep(0.35, 0.65, fract((g.r * 0.6 + g3.a * 0.4) * 7.0)); alb *= mix(vec3(0.62, 0.52, 0.44), vec3(1.16, 1.12, 1.04), g.r * 0.6 + g3.a * 0.4) * (0.88 + 0.16 * ring) * (1.0 - 0.45 * line(fract(vU.y * 1.27 + 0.2) - 0.5, 0.012)); vec4 a = art(vec4(0.0, 256.0, 900.0, 243.0), vec2(vU.x - 4.0, vU.y)); gold = a.a > 0.0 ? smoothstep(0.40, 0.60, a.g / a.a) * smoothstep(0.75, 0.45, a.b / a.a) * a.a : 0.0; alb = over(alb, a); gloss = 0.6; }
     } else if (m == 9){                                   // saguaro: pale spines along each rib

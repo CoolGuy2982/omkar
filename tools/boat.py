@@ -22,7 +22,7 @@ def srgb(h): return tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 C = {k: srgb(v) for k, v in dict(
     cream='#efe4cc', larch='#b9783f', oak='#9a6234', dark='#6d4122', pale='#cf9a5b', hemp='#c9aa77', tarred='#4a3626', tan='#a9502c',
     brass='#d8a640', iron='#2b2f31', lead='#6f7678', black='#17191a', red='#c8321f', green='#4f8f4a', pot='#b9623a', pink='#f08aa6',
-    mint='#6cf0c4', yellow='#e3b322', copper='#b5683c', slate='#2a3433', ash='#e0c08c').items()}
+    mint='#6cf0c4', steel='#c9d1d6', yellow='#e3b322', copper='#b5683c', slate='#2a3433', ash='#e0c08c').items()}
 
 # ---------------------------------------------------------------- collecting pieces
 P = dict(v=[], uv=[], c=[], m=[], p=[]); F = []; PARTS = []; PIVOT = {}; count = 0; part_now = 'hull'
@@ -150,8 +150,6 @@ for side in (-1, 1):
             return skin(s, v, TH * ((lift * gain if k else 0) + out), side)
         L = 4.7
         grid(pt, len(SS) - 1, 5, C['cream'], HULL, lambda i, j: (SS[i] * L, k + (ring[j][0] - lo) / (edge[k + 1] - lo)), toward=(0, side, 0))
-        inner = tone(C['larch'], .10); o = rng.uniform(0, 30)
-        grid(lambda i, j: pt(i, j + 5), len(SS) - 1, 4, inner, WOOD, lambda i, j: (SS[i] * L + o, k * .16 + ring[j + 5][0] * 1.3), toward=(0, -side, 0))
 
 # keel, stem and sternpost, one line of timber
 def timber(pts, wide, deep, color, up):
@@ -182,44 +180,19 @@ for side in (-1, 1):
     tube([np.array(skin(s, .985, TH * 1.7, side)) - [0, 0, .035] for s in np.linspace(.004, .992, 46)], .022, C['oak'], WOOD, 8, flat=1.2)
     tube([np.array(skin(s, 1, -.03, side)) - [0, 0, .03] for s in np.linspace(.01, .95, 40)], .020, C['larch'], WOOD, 6, flat=1.3)
 
-# steamed ribs, each with its copper rivets
-for s in np.linspace(.07, .90, 17):
-    for side in (-1, 1):
-        a = [np.array(skin(s, v, -.004, side)) for v in np.linspace(.03, .99, 14)]
-        V, U = [], []
-        for i, p in enumerate(a):
-            n = normal(s, .03 + .96 * i / 13) * [1, side, 1]
-            for dx, dn in ((-.017, .004), (-.014, -.016), (.014, -.016), (.017, .004)): V.append(p + np.array([dx, 0, 0]) + n * dn); U.append((i * .09 + s * 9, dx))
-        f = [[i * 4 + k, i * 4 + k + 1, i * 4 + 5 + k, i * 4 + 4 + k] for i in range(13) for k in range(3)]
-        add(V, f, U, tone(C['oak'], .1), WOOD, toward=(0, -side, 0))
-
-# floorboards
-for y in np.linspace(-.44, .44, 6):
-    xs = np.linspace(-1.55, 1.05, 12); w = .072; col = tone(C['pale'], .12); o = rng.uniform(0, 20)
-    def fl(i, j):
-        x = xs[i]; yy = y + (j / 1 * 2 - 1) * w; ss = (x + 2.2) / 4.6; q_, L_ = section(min(1, max(0, ss))); lim = max(.02, float(np.interp(-.06, q_[:, 1], q_[:, 0])) - .05); return (x, max(-lim, min(lim, yy)), -.10 + .05 * abs(yy))
-    grid(fl, 11, 1, col, WOOD, lambda i, j: (xs[i] + o, j * .14 + y), toward=(0, 0, 1))
-
-# thwarts, with knees
-def thwart(s, wide, thick=.034):
-    z = .43 + .25 * max(0, s - .55); q_, L_ = section(s); vz = float(np.interp(z - .02, q_[:, 1], L_)); x, y = hull(s, vz)[0], hull(s, vz)[1] - .035; slope = (hull(s + .04, vz)[1] - hull(s - .04, vz)[1]) / (hull(s + .04, vz)[0] - hull(s - .04, vz)[0])
-    block(wide, 2 * y, thick, C['larch'], WOOD, .009, T(x, 0, z), grain='y', shape=lambda p: (p.x, p.y + math.copysign(p.x * slope, p.y), p.z))
-    for side in (-1, 1): block(.03, .15, .12, C['oak'], WOOD, .006, T(x, side * (y - .085), z + .072), shape=lambda p, sd=side: (p.x, p.y * (1 if p.z < 0 else .35) + (sd * .05 if p.z > 0 else 0), p.z))
-    return x, z + thick / 2
-AFT, MID, FORE = thwart(.17, .34), thwart(.44, .25), thwart(.665, .24)
-# foredeck with a king plank and its beam
-zs_ = lambda s: sheer(s) - .055
-for k in range(-4, 5):
-    a = [s for s in np.linspace(.79, .985, 12)]; w = .062; o = rng.uniform(0, 9); col = C['oak'] if k == 0 else tone(C['pale'], .08)
+# she is decked over at the height of her rail, so everything aboard stands in plain sight
+SX = lambda s: stern_x(1) * (1 - s) + STEM(1) * s
+AT = lambda x: (x - stern_x(1)) / (STEM(1) - stern_x(1))
+deck = lambda s, y=0: sheer(s) - .035 + .055 * (1 - min(1, abs(y) / max(.05, beam(s))) ** 2)
+for k in range(-9, 10):
+    a = np.linspace(.004, .985, 30); o = rng.uniform(0, 9); col = C['oak'] if k == 0 else tone(C['pale'], .07)
     def dk(i, j):
-        s = a[i]; lim = beam(s) - .035; y = max(-lim, min(lim, (k + (j - .5) * .95) * w * 2)); return (stern_x(1) * (1 - s) + STEM(1) * s, y, zs_(s) + .02 * (1 - (y / .75) ** 2))
-    grid(dk, 11, 1, col, WOOD, lambda i, j: (a[i] * 4.6 + o, j * .12 + k * .3), toward=(0, 0, 1))
-xd = hull(.79, 1)[0]; bd = beam(.79) - .04
-block(.05, bd * 2, .09, C['oak'], WOOD, .010, T(xd, 0, zs_(.79) - .028), grain='y')
-FD = (hull(.885, 1)[0], zs_(.885) + .02)
+        lim = max(.01, beam(a[i]) - .012); y = max(-lim, min(lim, (k + (j - .5) * .94) * .108)); return (SX(a[i]), y, deck(a[i], y))
+    grid(dk, 29, 1, col, WOOD, lambda i, j: (a[i] * 4.6 + o, j * .10 + k * .3), toward=(0, 0, 1))
+grid(lambda i, j: (SX(.004 + .981 * i / 24), (j / 6 * 2 - 1) * max(.01, beam(.004 + .981 * i / 24) - .012), deck(.004 + .981 * i / 24, (j / 6 * 2 - 1) * max(.01, beam(.004 + .981 * i / 24) - .012)) - .006), 24, 6, C['black'], PAINT, toward=(0, 0, 1))      # pitch in the seams
 
 # ---------------------------------------------------------------- spars and standing rigging
-MX = hull(.665, .8)[0]; TOP = 4.72; HOUND = 3.86
+MX = hull(.665, .8)[0]; TOP = 4.14; HOUND = 3.46; FORE = (MX, 0, deck(.665)); FORE = (MX, deck(.665))
 tube([(MX, 0, z) for z in np.linspace(-.3, TOP, 26)], lambda t: .056 * (1 - .45 * max(0, t - .35) ** 1.3 * 1.5), C['ash'], WOOD, 16)
 spin([(.0, 0), (.03, .0), (.05, .015), *arc(.028, .03, .024, -20, 90, 4), (0, .056)], C['brass'], BRASS, 18, T(MX, 0, TOP - .01))
 spin([(.057, 0), (.085, .0), (.085, .03), (.062, .045)], C['oak'], WOOD, 20, T(MX, 0, FORE[1]))
@@ -238,7 +211,7 @@ def deadeye(at, M0):
     spin([(0, -.017), (.028, -.017), (.037, -.010), (.032, 0), (.037, .010), (.028, .017), (0, .017)], C['dark'], WOOD, 16, M @ R('x', 90))
     for a in (90, 210, 330): spin([(0, .0185), (.0065, .0185), (.0065, .016)], C['black'], PAINT, 8, M @ T(.017 * math.cos(math.radians(a)), 0, .017 * math.sin(math.radians(a))) @ R('x', 90)); spin([(0, .0185), (.0065, .0185), (.0065, .016)], C['black'], PAINT, 8, M @ T(.017 * math.cos(math.radians(a)), 0, .017 * math.sin(math.radians(a))) @ R('x', -90))
 for side in (-1, 1):
-    for s in (.645, .585):
+    for s in (.705, .665):
         foot = np.array(skin(s, .97, TH * 2.4, side)); head = np.array([MX, 0, HOUND + .01]); d = (head - foot) / np.linalg.norm(head - foot)
         lo, hi = foot + d * .12, foot + d * .36; tilt = R('x', -side * 12)
         tube([foot - [0, 0, .20], foot - [0, 0, .02], foot + d * .085], .009, C['iron'], IRON, 6); deadeye(lo, tilt); deadeye(hi, tilt)
@@ -264,7 +237,7 @@ for dx, dy in ((-.02, -.12), (.03, .12)):
 
 # ---------------------------------------------------------------- mainsail, boom and gaff, swung a little to leeward
 part('main', (MX, 0, 0)); SW = T(MX, 0, 0) @ R('z', -11) @ T(-MX, 0, 0)
-TACK, THROAT, PEAK, CLEW = [np.array(p, float) for p in ((MX - .085, 0, 1.66), (MX - .085, 0, 3.42), (MX - 1.72, 0, 4.66), (MX - 2.92, 0, 1.80))]
+TACK, THROAT, PEAK, CLEW = [np.array(p, float) for p in ((MX - .085, 0, 1.94), (MX - .085, 0, 3.10), (MX - 1.72, 0, 4.10), (MX - 2.92, 0, 2.06))]
 def cloth(corners, n, belly, seed, pins):
     """lets real canvas hang between its spars and fill"""
     a, b, c, d = corners; nu, nv = n
@@ -290,12 +263,6 @@ at_sail = lambda u, v: main[int(round(v * 34)), int(round(u * 34))]
 # bolt rope sewn round the edge, cringles in the corners
 edge_pts = [main[0, i] for i in range(0, 35, 2)] + [main[j, 34] for j in range(2, 35, 2)] + [main[34, i] for i in range(32, -1, -2)] + [main[j, 0] for j in range(32, 0, -2)]
 tube(edge_pts, .012, C['hemp'], ROPE, 6, True, SW)
-# reef points, two rows, knotted through the sail
-part('reef', (MX, 0, 0))
-for v in (.17, .33):
-    for u in np.linspace(.07, .95, 11):
-        p = at_sail(u, v)
-        for sd in (-1, 1): L_ = rng.uniform(.14, .19); tube([p, p + [0, sd * .012, -.004], p + [rng.uniform(-.012, .012), sd * .018, -L_ * .5], p + [rng.uniform(-.02, .02), sd * .016, -L_]], .0052, C['hemp'], ROPE, 4, M=SW)
 part('main')
 BOOM = [TACK + [.05, 0, -.10], CLEW + [-.16, 0, -.13]]; GAFF = [THROAT + [.03, 0, .055], PEAK + [-.12, 0, .16]]
 for (a, b), r in ((BOOM, .040), (GAFF, .034)):
@@ -320,12 +287,12 @@ for d in (-.022, .0, .022): rope(bl + [d, 0, -.11], hs + [d, 0, .09], .0065)
 part('gear'); tube([(stern_x(.95), -.42, .92), (stern_x(1) , -.38, 1.03), (stern_x(1), .38, 1.03), (stern_x(.95), .42, .92)], .012, C['iron'], IRON, 8)
 
 # jib
-part('jib', (3.3, 0, 1.7)); JT, JH, JC = np.array([3.28, 0, 1.76]), np.array([MX + .16, 0, 3.72]), np.array([MX + .42, -.10, 1.62])
+part('jib', (3.3, 0, 1.7)); JT, JH, JC = np.array([3.28, 0, 1.76]), np.array([MX + .16, 0, 3.32]), np.array([MX + .42, -.10, 1.72])
 def jp(u, v): b = JT * (1 - v) + JH * v; e = JC * (1 - v) + (JH + [-.0, 0, 0]) * v; p = b * (1 - u) + e * u; p[1] += .17 * math.sin(math.pi * u ** .8) * math.sin(math.pi * min(1, v * .9 + .06)) * (1 - v * .5) + .010 * math.sin(u * 9 + v * 6) * (1 - v); return p
 grid(lambda i, j: jp(i / 14, j / 26), 14, 26, C['tan'], SAIL, lambda i, j: (30 + (jp(i / 14, j / 26)[0]) * -1, jp(i / 14, j / 26)[2]))
 tube([jp(0, t) for t in np.linspace(0, 1, 16)] , .010, C['hemp'], ROPE, 6); tube([jp(t, 0) for t in np.linspace(0, 1, 9)] + [jp(1, t) for t in np.linspace(.08, 1, 14)], .009, C['hemp'], ROPE, 6)
 for t in np.linspace(.05, .93, 9): p = jp(0, t); tube([p + [.016 * math.cos(a), .016 * math.sin(a), 0] for a in np.linspace(0, 6.283, 9, endpoint=False)], .004, C['brass'], BRASS, 5, True)
-rope(JC, (hull(.45, 1)[0], -.93, .80), .007, .05); rope(JC, (hull(.45, 1)[0], .93, .80), .007, .05)
+rope(JC, (MX - .10, .34, FORE[1] + .02), .007, .05)
 
 # rudder on its pintles, and the tiller
 part('rudder', (-2.36, 0, .4))
@@ -334,42 +301,58 @@ rx = lambda z: -2.30 - .20 * z * .98 - .02
 V = [(rx(z) + x, y, z) for y in (-.020, .020) for x, z in prof]; n = len(prof)
 add(V, [list(range(n)), [n + i for i in range(n)][::-1]] + [[i, i + n, (i + 1) % n + n, (i + 1) % n] for i in range(n)], [(p[2] * 1.0, p[0]) for p in V], C['oak'], WOOD)
 for z in (.12, .72): block(.20, .062, .032, C['brass'], BRASS, .006, T(rx(z) - .02, 0, z) @ R('y', -11)); tube([(rx(z) + .045, 0, z - .05), (rx(z) + .045, 0, z + .05)], .012, C['brass'], BRASS, 8)
-tube([(-2.62, 0, 1.03), (-2.40, 0, 1.075), (-2.0, 0, 1.06), (-1.62, 0, .99), (-1.42, 0, .985)], lambda t: .026 - .010 * t + .006 * max(0, t - .85) / .15, C['ash'], WOOD, 10)
+tube([(-2.62, 0, 1.03), (-2.46, 0, 1.075), (-2.26, 0, 1.09), (-2.06, .02, 1.07), (-1.96, .02, 1.075)], lambda t: .026 - .010 * t + .006 * max(0, t - .85) / .15, C['ash'], WOOD, 10)
 
-# a pair of oars along the thwarts, and rowlocks
 part('gear')
-for y, a in ((.34, 1.5), (.46, -1)):
-    M = T(-.25, y, .515) @ R('z', a) @ R('y', .8)
-    tube([(x, 0, 0) for x in np.linspace(-1.35, .75, 8)], lambda t: .022, C['ash'], WOOD, 8, M=M)
-    grid(lambda i, j: (.72 + i / 8 * .58, (j / 6 * 2 - 1) * (.026 + .05 * min(1, i / 3)) * (1 if i < 8 else .9), .012 * (1 if j in (0, 6) else 2.0) * (1 - i / 14)), 8, 6, C['ash'], WOOD, lambda i, j: (i * .07, j * .02), M=M)
-    grid(lambda i, j: (.72 + i / 8 * .58, (j / 6 * 2 - 1) * (.026 + .05 * min(1, i / 3)) * (1 if i < 8 else .9), -.004), 8, 6, C['ash'], WOOD, lambda i, j: (i * .07, j * .02), M=M, flip=True)
-    tube([(.62, 0, 0), (.72, 0, 0)], .0235, C['tarred'], ROPE, 8, M=M)
-for side in (-1, 1): p = np.array(skin(.36, 1, TH, side)); tube([p + [.045 * math.cos(a), 0, .075 + .05 * math.sin(a)] for a in np.radians(np.linspace(155, 385, 11))], .009, C['brass'], BRASS, 7); tube([p, p + [0, 0, .03]], .011, C['brass'], BRASS, 7)
-# a bailing bucket, staved and hooped
-bk = T(-.62, -.40, -.06); spin([(0, .0), (.095, .0), (.120, .22), (.108, .22), (.085, .02), (0, .02)], C['larch'], WOOD, 20, bk)
-for z in (.04, .17): tube([((.099 + .113 * z) * math.cos(a), (.099 + .113 * z) * math.sin(a), z) for a in np.linspace(0, 6.283, 20, endpoint=False)], .0065, C['iron'], IRON, 5, True, bk)
-tube([(.12 * math.cos(a), .0 , .20 + .11 * math.sin(a)) for a in np.linspace(0, math.pi, 11)], .007, C['hemp'], ROPE, 6, M=bk @ R('x', 35) @ T(0, .10, -.02))
-coil((-1.25, .28, -.03), .13, 6, R('x', -90), 1.0); coil((1.02, -.30, -.02), .11, 5, R('x', -90), 1.0)
+coil((-1.98, .34, deck(AT(-1.98), .34) + .02), .12, 6, R('x', -90), 1.0); coil((.98, .30, FORE[1] + .02), .12, 6, R('x', -90), 1.0)
 
 # ---------------------------------------------------------------- the things you can press
-# Prism, standing on the aft thwart with its light on the sail
-part('lamp', (AFT[0] + .02, -.05, AFT[1])); LP = T(AFT[0] + .02, -.05, AFT[1])
-spin([(0, 0), (.105, 0), *arc(.100, .010, .010, -90, 90, 4), (.02, .024), (.014, .04)], C['black'], IRON, 28, LP)
-tube([(0, 0, .02), (0, 0, .13), (-.012, 0, .20), (-.02, 0, .25)], .011, C['black'], IRON, 10, M=LP)
-HD = LP @ T(-.02, 0, .29) @ R('y', 24)
-spin([(0, -.125), (.052, -.125), *arc(.060, -.113, .012, -90, 0, 4), (.072, .10), *arc(.062, .113, .012, 0, 60, 3), (.058, .116), (.056, .100), (.040, .096)], C['black'], IRON, 32, HD)
-spin([(.040, .096), (.036, .106), (.022, .114), (0, .117)], C['mint'], GLASS, 24, HD)
-for i in range(7): tube([(.0735 * math.cos(a), .0735 * math.sin(a), -.085 + i * .013) for a in np.radians(np.linspace(215, 325, 9))], .0028, C['lead'], IRON, 4, M=HD)
-# the log slate, on a lanyard from the mast thwart
-part('slate', (MX - .30, -.36, FORE[1] + .30)); SL = T(MX - .30, -.40, FORE[1] + .035) @ R('z', 4) @ R('x', 13)
-block(.40, .012, .28, C['slate'], PAINT, .002, SL @ T(0, .0, .155))
-grid(lambda i, j: (-.19 + .38 * i, -.009, .025 + .26 * j), 1, 1, C['slate'], ART, lambda i, j: (1 + i * .9999, j), M=SL, toward=(0, -1, 0))
-for x in (-.205, .205): block(.034, .026, .345, C['larch'], WOOD, .005, SL @ T(x, 0, .155), grain='z')
-for z in (0, .31): block(.444, .026, .034, C['larch'], WOOD, .005, SL @ T(0, 0, z))
-tube([(-.17, 0, .32), (-.10, .0, .42), (0, .05, .47), (.10, 0, .42), (.17, 0, .32)], .0055, C['hemp'], ROPE, 5, M=SL)
-tube([(.17, -.02, .0), (.175, -.03, -.05), (.17, -.025, -.10)], .003, C['hemp'], ROPE, 4, M=SL); tube([(.17, -.025, -.10), (.166, -.024, -.155)], .006, C['cream'], PAINT, 7, M=SL)
+# each stands on the deck, well clear of the next, with its face to you
+def stand(x, y=-.30): return T(x, y, deck(AT(x), y) - .006)
+def crate(M, w, d, h):
+    for i in range(3): z = h * (i + .5) / 3
+    for i in range(3):
+        for sy in (-1, 1): block(w, .018, h / 3 - .008, C['larch'], WOOD, .003, M @ T(0, sy * d / 2, h * (i + .5) / 3))
+        for sx in (-1, 1): block(.018, d - .02, h / 3 - .008, C['larch'], WOOD, .003, M @ T(sx * (w / 2 - .009), 0, h * (i + .5) / 3), grain='y')
+    for i in range(4): block(w + .02, d / 4 - .005 + .006, .018, C['pale'], WOOD, .004, M @ T(0, d * ((i + .5) / 4 - .5), h + .004))
+    for sx in (-1, 1): block(.045, .014, h, C['oak'], WOOD, .003, M @ T(sx * (w / 2 - .026), -d / 2 - .014, h / 2), grain='z')
+# Prism over a desk, with its light on the desk top
+part('desk', (-1.52, -.30, 1.0)); DK = stand(-1.52); TP = DK @ T(0, -.02, .235) @ R('x', 34)
+for sx in (-1, 1): block(.034, .036, .27, C['oak'], WOOD, .005, DK @ T(sx * .235, .12, .135), grain='z'); block(.034, .036, .12, C['oak'], WOOD, .005, DK @ T(sx * .235, -.16, .06), grain='z'); block(.028, .30, .03, C['oak'], WOOD, .004, DK @ T(sx * .235, -.02, .06), grain='y')
+block(.58, .40, .026, C['larch'], WOOD, .006, TP)
+grid(lambda i, j: (-.275 + .55 * i, -.185 + .37 * j, .0145), 1, 1, C['larch'], ART, lambda i, j: (6 + i * .9999, j), M=TP, toward=(0, 0, 1))
+part('lamp', (-1.52, .02, 1.0)); LP = DK @ T(.20, .20, 0)
+spin([(0, 0), (.095, 0), *arc(.092, .010, .010, -90, 90, 4), (.02, .024), (.014, .04)], C['black'], IRON, 28, LP)
+tube([(0, 0, .02), (0, 0, .40), (-.012, -.01, .52), (-.06, -.05, .60), (-.12, -.10, .625)], .0125, C['black'], IRON, 10, M=LP)
+HD = LP @ T(-.19, -.17, .565) @ R('x', -16) @ R('y', 10) @ Matrix.Diagonal((1.12, .90, 1, 1))
+spin([(.0, .150), (.070, .150), *arc(.078, .134, .016, 90, 0, 5), (.096, -.10), *arc(.088, -.108, .008, 0, -90, 3), (.082, -.112), (.080, -.095), (0, -.095)], C['black'], IRON, 40, HD)
+spin([(0, -.128), (.018, -.122), (.030, -.108), (.032, -.095)], C['mint'], GLASS, 20, HD)
+for i in range(3): tube([(.090 * math.cos(a), .090 * math.sin(a), z) for a, z in [(math.radians(-62 + i * 9), z) for z in np.linspace(-.02, .10, 6)]], .0032, C['lead'], IRON, 4, M=HD)
+# the robot scorpion on its crate
+part('gear'); crate(stand(-.86), .52, .30, .20)
+# CalcGPT, a chalkboard on an easel
+part('slate', (-.20, -.30, 1.1)); EA = stand(-.20); SL = EA @ T(0, 0, .15) @ R('x', 11)
+for sx in (-1, 1): tube([(sx * .25, -.05, 0), (sx * .20, .06, .66)], .014, C['ash'], WOOD, 8, M=EA)
+tube([(0, .30, 0), (0, .08, .64)], .014, C['ash'], WOOD, 8, M=EA)
+block(.60, .014, .42, C['slate'], PAINT, .002, SL @ T(0, .0, .22))
+grid(lambda i, j: (-.29 + .58 * i, -.011, .02 + .40 * j), 1, 1, C['slate'], ART, lambda i, j: (1 + i * .9999, j), M=SL, toward=(0, -1, 0))
+for x in (-.305, .305): block(.036, .032, .475, C['larch'], WOOD, .005, SL @ T(x, 0, .22), grain='z')
+for z in (0, .44): block(.646, .032, .036, C['larch'], WOOD, .005, SL @ T(0, 0, z))
+block(.56, .06, .014, C['larch'], WOOD, .003, SL @ T(0, -.035, -.014)); tube([(-.10, -.045, 0), (-.03, -.045, 0)], .007, C['cream'], PAINT, 7, M=SL); tube([(.02, -.05, 0), (.07, -.04, 0)], .007, C['mint'], PAINT, 7, M=SL)
+# a Newton's cradle for the physics
+CR = stand(.43); part('gear'); crate(CR, .46, .30, .10); CR = CR @ T(0, 0, .11)
+for y in (-.095, .095):
+    tube([(-.19, y, 0), (-.19, y, .40), (-.175, y, .425), (.175, y, .425), (.19, y, .40), (.19, y, 0)], .0095, C['brass'], BRASS, 8, M=CR)
+block(.44, .25, .022, C['dark'], WOOD, .005, CR @ T(0, 0, .008))
+R0 = .040
+def balls(ids):
+    for k in ids:
+        x = (k - 2) * R0 * 2; ball(R0, C['steel'], BRASS, 20, CR @ T(x, 0, .115))
+        for y in (-.095, .095): tube([(x, 0, .153), (x, y, .425)], .0020, C['cream'], PAINT, 4, M=CR)
+part('ballM'); balls((1, 2, 3))
+for n_, k in (('ballL', 0), ('ballR', 4)): part(n_, tuple((CR @ Vector(((k - 2) * R0 * 2, 0, .425)))[:])); balls((k,))
 # the saguaro
-part('cactus', (FD[0], 0, FD[1])); CT = T(FD[0] - .04, -.04, FD[1])
+CT = stand(1.40, -.12) @ Matrix.Scale(1.12, 4); part('cactus', tuple(CT.translation))
 spin([(0, 0), (.088, 0), (.095, .008), (.118, .125), (.130, .128), *arc(.128, .143, .013, -60, 120, 4), (.112, .150), (.108, .130), (0, .132)], C['pot'], PAINT, 28, CT)
 def ribbed(pts, r, M, ribs, seg):
     n = len(pts); grid_r = [Vector(p) for p in pts]; V, U = [], []; up = None
@@ -389,20 +372,8 @@ for k in range(3):
     fl = CT @ T(.026 * math.cos(k * 2.1), .026 * math.sin(k * 2.1), .672) @ R('z', k * 120) @ R('y', 22)
     for i in range(7): spin([(0, 0), (.010, .012), (.008, .026), (0, .034)], C['cream'], PAINT, 6, fl @ R('z', i * 51.4) @ R('y', 52) @ Matrix.Diagonal((1, .45, 1, 1)))
     ball(.008, C['yellow'], PAINT, 8, fl @ T(0, 0, .010))
-# the boat's compass in its box, hung in gimbals so that it stays level
-CB = T(MID[0], -.30, MID[1]); part('gear')
-for sx, sy, w, d in ((0, -.13, .28, .016), (0, .13, .28, .016), (-.132, 0, .016, .25), (.132, 0, .016, .25)): block(w, d, .15, C['dark'], WOOD, .004, CB @ T(sx, sy, .077), grain='x' if w > d else 'y')
-block(.26, .25, .012, C['dark'], WOOD, .002, CB @ T(0, 0, .010))
-for sx in (-1, 1):
-    for sy in (-1, 1): block(.034, .034, .03, C['brass'], BRASS, .004, CB @ T(sx * .127, sy * .125, .142))
-part('ring', tuple((CB @ Vector((0, 0, .135)))[:])); tube([(.105 * math.cos(a), .105 * math.sin(a), .135) for a in np.linspace(0, 6.283, 32, endpoint=False)], .006, C['brass'], BRASS, 6, True, CB, flat=1.8)
-part('compass', tuple((CB @ Vector((0, 0, .135)))[:]))
-spin([(0, .035), (.045, .040), (.080, .075), (.090, .135), (.095, .150), (.088, .155), (.084, .146)], C['brass'], BRASS, 32, CB)
-for sx in (-1, 1): tube([(0, sx * .09, .135), (0, sx * .107, .135)], .007, C['brass'], BRASS, 7, M=CB)
-part('card', tuple((CB @ Vector((0, 0, .135)))[:]))
-n = 40; add([(0, 0, .144)] + [(.083 * math.cos(2 * math.pi * k / n), .083 * math.sin(2 * math.pi * k / n), .142) for k in range(n)], [[0, 1 + k, 1 + (k + 1) % n] for k in range(n)], [(2.5, .5)] + [(2.5 + .5 * math.cos(2 * math.pi * k / n), .5 + .5 * math.sin(2 * math.pi * k / n)) for k in range(n)], C['cream'], ART, CB)
 # the robot scorpion, plated and jointed, walking the rail
-SCX = hull(.075, 1)[0]; part('scorpion', (-1.05, -.90, .80)); sp = np.array(skin(.27, 1, .0, -1)); SC = T(sp[0] + .02, sp[1] + .02, sp[2] + .085) @ R('z', 6) @ R('y', 3) @ Matrix.Scale(1.25, 4)
+SC = stand(-.86) @ T(-.06, -.01, .213 + .052 * 1.4) @ R('z', -12) @ Matrix.Scale(1.4, 4); part('scorpion', tuple(SC.translation))
 for i, (x, w, h) in enumerate(((.075, .034, .024), (.040, .043, .030), (.003, .046, .032), (-.034, .043, .030), (-.069, .034, .025))):
     block(.032, w * 2, h * 1.3, C['yellow'] if i % 2 == 0 else C['black'], PAINT, .009, SC @ T(x, 0, 0)); 
     if 0 < i < 4: block(.020, w * .9, .012, C['mint'], GLOW, .004, SC @ T(x, 0, h * .72))
@@ -417,28 +388,21 @@ for y in (-1, 1):
     for q, l in ((.012, .055), (-.012, .048)): tube([(.225, y * .066 + q, .008), (.225 + l * .6, y * .066 + q * 1.7, .008), (.225 + l, y * .066 + q * .5, .008)], lambda t: .0085 * (1 - t * .75), C['black'], IRON, 7, M=SC)
     for i in range(4): x = .055 - i * .037; tube([(x, y * .038, -.006), (x + .004 - i * .004, y * .075, .022), (x + .010 - i * .008, y * .092, -.028), (x + .012 - i * .010, y * .096, -.052)], lambda t: .0062 - .003 * t, C['black'], IRON, 6, M=SC); ball(.0075, C['lead'], IRON, 7, SC @ T(x + .004 - i * .004, y * .075, .022))
 # the bell on the mast
-part('bell', (MX, -.155, 1.485)); BL = T(MX, -.155, 1.30)
+part('bell', (MX, -.155, 1.545)); BL = T(MX, -.155, 1.36)
 spin([(0, .160), (.022, .158), (.040, .145), (.047, .110), (.054, .060), (.068, .022), (.084, .0), (.080, -.006), (.066, .010), (.046, .060), (.036, .120), (0, .135)], C['brass'], BRASS, 36, BL)
 for z, r in ((.050, .0575), (.040, .0610), (.118, .0465)): tube([(r * math.cos(a), r * math.sin(a), z) for a in np.linspace(0, 6.283, 28, endpoint=False)], .0022, C['brass'], BRASS, 4, True, BL)
 tube([(0, 0, .155), (0, 0, .185)], .009, C['brass'], BRASS, 8, M=BL)
-part('clapper', (MX, -.155, 1.44)); tube([(0, 0, .12), (0, 0, .01)], .004, C['iron'], IRON, 6, M=BL); ball(.015, C['iron'], IRON, 10, BL @ T(0, 0, .002))
+part('clapper', (MX, -.155, 1.50)); tube([(0, 0, .12), (0, 0, .01)], .004, C['iron'], IRON, 6, M=BL); ball(.015, C['iron'], IRON, 10, BL @ T(0, 0, .002))
 for z, r in ((-.015, .006), (-.03, .011), (-.05, .008), (-.07, .012), (-.09, .008), (-.115, .013), (-.14, .009), (-.165, .015)): ball(r, C['hemp'], ROPE, 8, BL @ T(0, 0, z))
 tube([(0, 0, -.01), (0, 0, -.17)], .005, C['hemp'], ROPE, 6, M=BL)
-part('gear'); tube([(MX, -.03, 1.40), (MX, -.09, 1.50), (MX, -.155, 1.497)], .010, C['iron'], IRON, 8)
-# the lead and its line over the side
-part('lead', tuple(skin(.10, 1, .06, -1))); LD = np.array(skin(.10, 1, .10, -1)) 
-tube([(LD[0], LD[1] + .16, LD[2] - .04), (LD[0], LD[1] + .06, LD[2] + .045), (LD[0], LD[1] - .005, LD[2] + .02), (LD[0], LD[1] - .015, LD[2] - .15), (LD[0], LD[1] - .015, LD[2] - .30)], .0075, C['hemp'], ROPE, 6)
-tube([(LD[0], LD[1] - .015 + .017 * math.cos(a), LD[2] - .315 + .022 * math.sin(a)) for a in np.linspace(0, 6.283, 12, endpoint=False)], .006, C['hemp'], ROPE, 5, True)
-spin([(0, 0), (.019, 0), (.025, .006), (.027, .05), (.022, .15), (.014, .205), (.013, .235), *arc(0, .235, .013, 0, 90, 4)], C['lead'], IRON, 8, T(LD[0], LD[1] - .015, LD[2] - .55))
-block(.012, .055, .10, C['dark'], PAINT, .002, T(LD[0] + .004, LD[1] - .018, LD[2] - .16))
-part('gear'); coil((hull(.12, .8)[0], -.36, .455), .10, 5, R('x', -90), 1.0)
+part('gear'); tube([(MX, -.03, 1.46), (MX, -.09, 1.56), (MX, -.155, 1.557)], .010, C['iron'], IRON, 8)
 # signal halyard and the two warnings
 FL = np.array([MX - .02, -.09, 0]); rope((FL[0], FL[1], FORE[1] + .2), (FL[0], FL[1] + .05, TOP - .06), .0045)
 part('pennant', (FL[0], FL[1], 0)); 
-for f in (0, 1): grid(lambda i, j: (FL[0] - .015 - i / 18 * .92, FL[1] + .001 * f, 4.46 + (j / 5 * 2 - 1) * .19 * (1 - i / 18 * .97)), 18, 5, C['red'], FLAG, lambda i, j: (i / 18, j / 5), flip=bool(f))
+for f in (0, 1): grid(lambda i, j: (FL[0] - .015 - i / 18 * .92, FL[1] + .001 * f, 3.90 + (j / 5 * 2 - 1) * .19 * (1 - i / 18 * .97)), 18, 5, C['red'], FLAG, lambda i, j: (i / 18, j / 5), flip=bool(f))
 part('storm', (FL[0], FL[1], 0))
-for f in (0, 1): grid(lambda i, j: (FL[0] - .015 - i / 16 * .66, FL[1] + .001 * f, 4.16 + j / 16 * .60), 16, 16, C['red'], FLAG, lambda i, j: (i / 16 + 2, j / 16), flip=bool(f))
-for name, z in (('lightA', 4.36), ('lightB', 4.08)):
+for f in (0, 1): grid(lambda i, j: (FL[0] - .015 - i / 16 * .66, FL[1] + .001 * f, 3.62 + j / 16 * .60), 16, 16, C['red'], FLAG, lambda i, j: (i / 16 + 2, j / 16), flip=bool(f))
+for name, z in (('lightA', 3.80), ('lightB', 3.52)):
     part(name, (FL[0] - .07, FL[1], z)); LM = T(FL[0] - .07, FL[1], z)
     spin([(0, -.085), (.048, -.085), *arc(.052, -.079, .006, -90, 60, 3), (.040, -.062)], C['brass'], BRASS, 20, LM)
     spin([(.036, -.062), (.043, -.045), (.040, -.036), (.047, -.020), (.043, -.010), (.049, .004), (.043, .016), (.047, .028), (.040, .042), (.036, .050)], C['cream'], GLASS, 22, LM)
