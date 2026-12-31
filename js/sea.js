@@ -201,7 +201,7 @@
       vec2 g = vec2(atan(d.x, d.z), asin(d.y)) * 95.0, id = floor(g), f = fract(g) - 0.5;
       vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5453);
       float tw = 0.75 + 0.25 * sin(uTime * (1.0 + 3.0 * h.x) + h.y * 40.0);
-      col += vec3(0.8, 0.9, 1.1) * smoothstep(0.13, 0.02, length(f - (h.xy - 0.5) * 0.7)) * pow(h.z, 9.0) * tw * 0.9 * uNight * smoothstep(0.0, 0.18, d.y);
+      col += vec3(0.8, 0.9, 1.1) * smoothstep(0.13, 0.02, length(f - (h.xy - 0.5) * 0.7)) * pow(h.z, 9.0) * tw * 0.9 * uNight * (1.0 - uGloom) * smoothstep(0.0, 0.18, d.y);
     }
     if (d.y > 0.002){
       vec2 drift = vec2(uTime * 0.00030, uTime * 0.00012);
@@ -538,7 +538,7 @@
     vec3 up = textureLod(uEnv, vec2(0.0, 0.85), 6.0).rgb, around = textureLod(uEnv, dirUV(normalize(vec3(n.x, max(n.y, 0.0) + 0.12, n.z))), 5.5).rgb;
     vec3 water = up * vec3(0.18, 0.50, 0.52);
     vec3 amb = mix(water, mix(around, up, 0.45) * 1.55, smoothstep(-0.9, 0.35, n.y));
-    amb += (up * vec3(1.35, 1.0, 0.78) + dot(uSunCol, vec3(0.012))) * (0.35 + 0.65 * max(dot(n, V), 0.0)) * (1.35 + 1.5 * uNight);
+    amb += (up * vec3(1.35, 1.0, 0.78) + dot(uSunCol, vec3(0.012))) * (0.35 + 0.65 * max(dot(n, V), 0.0)) * (1.35 + (1.5 + 1.6 * uGloom) * uNight);
     float hem = mix(0.62, 1.0, smoothstep(0.0, 0.5, vL.y));
     vec3 c = alb * (sun + amb * hem);
     // the lamp's own light
