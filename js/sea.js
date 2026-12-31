@@ -1337,7 +1337,7 @@
       const now = performance.now(), gap = now - last;
       const resting = state.cam[1] < -16 && seenY !== null && Math.abs(state.cam[1] - seenY) < 0.02;
       if (!force && gap < (resting ? 30 : 10.5)) { skipped = true; return true; }
-      if (!resting && !state.easy) adapt(skipped ? Math.min(gap, 16) : gap);
+      if (!resting && !state.easy) adapt(skipped && gap < 22 ? Math.min(gap, 16) : gap);     // a skipped turn on a fast screen isn't lateness
       last = now; seenY = state.cam[1]; skipped = false;
       resize();
       draw(t);
